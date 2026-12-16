@@ -15,6 +15,9 @@ const crypto = require('crypto');
 const express = require('express');
 const { Server } = require('socket.io');
 const { generatePuzzle } = require('./public/puzzle');
+const { createKv } = require('./lib/kv');
+const { createLeaderboard } = require('./lib/leaderboard');
+const { createSolo } = require('./lib/solo');
 
 const PORT = process.env.PORT || 3000;
 const REDIS_URL = process.env.REDIS_URL || process.env.KV_URL || '';
@@ -111,11 +114,13 @@ function redisStore(db) {
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '4kb' }));
 app.get('/healthz', (_req, res) => res.send('ok'));
 const server = http.createServer(app);
 const io = new Server(server, { transports: ['websocket'] });
 
 let store;
+let redis = null;
 if (REDIS_URL) {
   const IORedis = require('ioredis');
   const Redis = IORedis.Redis || IORedis;
@@ -125,9 +130,36 @@ if (REDIS_URL) {
   for (const c of [pub, sub]) c.on('error', e => console.error('[redis]', e.message));
   io.adapter(createAdapter(pub, sub)); // 跨機器廣播
   store = redisStore(pub);
+  redis = pub;
 } else {
   store = memoryStore();
 }
+
+// ---------------------------------------------------------------------------
+// 單人排行賽 + 排行榜（HTTP API）
+// ---------------------------------------------------------------------------
+
+const leaderboard = createLeaderboard();
+const solo = createSolo({ kv: createKv(redis), leaderboard });
+
+/** 包一層：回傳 JSON；預期中的錯誤（有 status）照實告訴前端，其他錯誤只說「伺服器錯誤」 */
+const json = fn => async (req, res) => {
+  try {
+    res.json(await fn(req, res));
+  } catch (e) {
+    const status = e.status || 500;
+    if (status === 500) console.error(`[${req.path}]`, e.message);
+    res.status(status).json({ error: status === 500 ? '伺服器錯誤，請再試一次' : e.message });
+  }
+};
+
+app.post('/api/solo/start', json(req => solo.start(req.body || {})));
+app.post('/api/solo/answer', json(req => solo.answer(req.body || {})));
+app.get('/api/leaderboard', json(async (_req, res) => {
+  // 讓 Vercel 的 CDN 快取 5 秒：很多人同時看排行榜時，資料庫只會被查一次
+  res.set('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=30');
+  return { store: leaderboard.kind, entries: await leaderboard.top(20) };
+}));
 
 app.get('/api/stats', async (_req, res) => {
   res.json({
@@ -500,3 +532,4 @@ module.exports = server;
 module.exports.server = server;
 module.exports.store = store;
 module.exports.rooms = store.rooms; // 只有記憶體模式有（測試用）
+module.exports.leaderboard = leaderboard;
