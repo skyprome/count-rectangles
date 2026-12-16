@@ -522,12 +522,17 @@
   }
 
   // =================================================================
-  // 單人模式：最快答對 5 題，答錯 +30 秒，同題錯 3 次失敗
+  // 單人模式：最快答對 3 或 5 題，答錯 +30 秒，同題錯 3 次失敗
   //   排行賽（ranked）：伺服器出題、判斷、計時，成績進排行榜
   //   練習（用種子碼）：題目在瀏覽器產生，不計排行
   // =================================================================
-  const SOLO_N = 5;
+  const ROUND_OPTIONS = [3, 5];
+  const cleanN = n => (ROUND_OPTIONS.includes(+n) ? +n : 3);
   const PENALTY = 30000;
+  // 首頁的題數選單：記住上次的選擇
+  try { $('#soloN').value = String(cleanN(localStorage.getItem('cr_solo_n'))); } catch (_) { /* 沒有 localStorage 也沒關係 */ }
+  $('#soloN').onchange = () => { try { localStorage.setItem('cr_solo_n', $('#soloN').value); } catch (_) { /* 同上 */ } };
+  const pickedN = () => cleanN($('#soloN').value);
   let solo = null;
   let soloStarting = false;
 
@@ -546,14 +551,15 @@
     return end - solo.startAt + solo.penalty;
   }
 
-  async function startSolo(seed) {
+  async function startSolo(seed, n = pickedN()) {
     if (soloStarting) return;
+    n = cleanN(n);
     let s;
     if (typeof seed !== 'string') {
       soloStarting = true;
       try {
-        const d = await api('/api/solo/start', { name: myName() });
-        s = { ranked: true, sessionId: d.sessionId, seed: null, puzzle: d.puzzle };
+        const d = await api('/api/solo/start', { name: myName(), n });
+        s = { ranked: true, sessionId: d.sessionId, seed: null, n: d.n, puzzle: d.puzzle };
       } catch (e) {
         toast('連不到伺服器，改玩練習模式（不計排行）');
         seed = P.newSeed();
@@ -562,8 +568,8 @@
       }
     }
     if (!s) {
-      const puzzles = P.generateSet(seed, SOLO_N, 'mixed');
-      s = { ranked: false, seed, puzzles, puzzle: puzzles[0] };
+      const puzzles = P.generateSet(seed, n, 'mixed');
+      s = { ranked: false, seed, n, puzzles, puzzle: puzzles[0] };
     }
     mode = 'solo';
     solo = { ...s, idx: 0, wrong: 0, penalty: 0, startAt: Date.now(), endAt: 0, finalMs: 0, state: 'playing', busy: false };
@@ -579,7 +585,7 @@
   function soloRound() {
     const p = solo.puzzle;
     solo.wrong = 0;
-    $('#gameLeft').innerHTML = `${solo.idx + 1} / ${SOLO_N} <span class="ranked-tag">${solo.ranked ? '排行賽' : '練習'}</span>`;
+    $('#gameLeft').innerHTML = `${solo.idx + 1} / ${solo.n} <span class="ranked-tag">${solo.ranked ? '排行賽' : '練習'}</span>`;
     $('#targetText').innerHTML = targetHTML(p.label);
     $('#typeTag').textContent = p.typeLabel;
     Board.draw(p.labels, p.cells, { scale: p.scale, target: p.target, op: p.op });
@@ -602,7 +608,7 @@
     const p = solo.puzzles[solo.idx];
     if (v === p.answer) {
       const idx = solo.idx + 1;
-      return idx >= SOLO_N ? { ok: true, done: true, answer: p.answer, penalty: solo.penalty }
+      return idx >= solo.n ? { ok: true, done: true, answer: p.answer, penalty: solo.penalty }
         : { ok: true, answer: p.answer, idx, penalty: solo.penalty, puzzle: solo.puzzles[idx] };
     }
     const wrong = solo.wrong + 1, penalty = solo.penalty + PENALTY;
@@ -653,15 +659,17 @@
     if (res.seed) solo.seed = res.seed; // 排行賽的種子碼結束後才公開
     if (res.timeMs) solo.finalMs = res.timeMs;
     const time = soloElapsed();
-    const share = `${location.origin}/?seed=${solo.seed}`;
+    const share = `${location.origin}/?seed=${solo.seed}&n=${solo.n}`;
     let html;
     if (ok) {
-      const best = +localStorage.getItem('cr_solo_best') || 0;
+      // 最佳紀錄依題數分開存（舊版的 cr_solo_best 是 5 題的紀錄）
+      const bestKey = `cr_solo_best_${solo.n}`;
+      const best = +(localStorage.getItem(bestKey) || (solo.n === 5 && localStorage.getItem('cr_solo_best'))) || 0;
       const isBest = !best || time < best;
-      if (isBest) localStorage.setItem('cr_solo_best', String(time));
+      if (isBest) localStorage.setItem(bestKey, String(time));
       const rankLine = !solo.ranked ? '練習模式，不計排行'
         : res.rank ? `🏆 排行榜第 <b>${res.rank}</b> 名` : esc(res.rankError || '');
-      html = `<div class="status win">🎉 完成 5 題！<span class="sub">用時 ${fmtUp(time)}${isBest ? '　新紀錄！' : `　最佳紀錄 ${fmtUp(best)}`}<br>${rankLine}<br>種子碼 <b>${esc(solo.seed)}</b>（把 ${esc(share)} 傳給朋友，就能挑戰同一組題目）</span></div>`;
+      html = `<div class="status win">🎉 完成 ${solo.n} 題！<span class="sub">用時 ${fmtUp(time)}${isBest ? '　新紀錄！' : `　最佳紀錄 ${fmtUp(best)}`}<br>${rankLine}<br>種子碼 <b>${esc(solo.seed)}</b>（把 ${esc(share)} 傳給朋友，就能挑戰同一組題目）</span></div>`;
     } else {
       Board.setEnabled(false);
       $('#side').classList.remove('hidden');
@@ -672,10 +680,10 @@
     }
     html += '<div class="row-gap"><button id="againSolo" class="btn primary big" style="flex:1">新題目</button><button id="sameSolo" class="btn big">同一組再玩</button><button id="lbSolo" class="btn big">排行榜</button><button id="homeSolo" class="btn big">回首頁</button></div>';
     $('#controls').innerHTML = html;
-    const seed = solo.seed;
-    $('#againSolo').onclick = () => startSolo();
-    $('#sameSolo').onclick = () => startSolo(seed);
-    $('#lbSolo').onclick = openLeaderboard;
+    const seed = solo.seed, n = solo.n;
+    $('#againSolo').onclick = () => startSolo(undefined, n);
+    $('#sameSolo').onclick = () => startSolo(seed, n);
+    $('#lbSolo').onclick = () => openLeaderboard(n);
     $('#homeSolo').onclick = quitSolo;
     tick();
   }
@@ -688,9 +696,10 @@
   }
 
   $('#soloBtn').onclick = () => startSolo();
-  // 網址帶 ?seed=XXXXXX 就直接挑戰那一組題目（練習，不計排行）
-  const urlSeed = new URLSearchParams(location.search).get('seed');
-  if (urlSeed && !sessionStorage.getItem('cr_room')) setTimeout(() => startSolo(urlSeed.toUpperCase().slice(0, 16)), 0);
+  // 網址帶 ?seed=XXXXXX&n=3 就直接挑戰那一組題目（練習，不計排行；沒有 n 的舊連結是 5 題）
+  const urlQ = new URLSearchParams(location.search);
+  const urlSeed = urlQ.get('seed');
+  if (urlSeed && !sessionStorage.getItem('cr_room')) setTimeout(() => startSolo(urlSeed.toUpperCase().slice(0, 16), urlQ.get('n') || 5), 0);
   $('#quitBtn').onclick = () => {
     if (mode === 'solo') {
       if (solo && solo.state === 'playing' && !confirm('確定要放棄這次挑戰嗎？')) return;
@@ -699,14 +708,18 @@
   };
 
   // ---------- 排行榜 ----------
-  async function openLeaderboard() {
+  let lbN = 3;
+  async function openLeaderboard(n = pickedN()) {
+    const want = (lbN = cleanN(n));
     $('#lbModal').classList.remove('hidden');
+    $$('.lb-tabs [data-n]').forEach(b => b.classList.toggle('on', +b.dataset.n === want));
     const body = $('#lbBody');
     body.textContent = '載入中⋯';
     try {
-      const { entries } = await api('/api/leaderboard');
+      const { entries } = await api(`/api/leaderboard?n=${want}`);
+      if (want !== lbN) return; // 等待時已經切到另一個榜
       if (!entries.length) { body.textContent = '還沒有人上榜，成為第一個吧！'; return; }
-      const mine = solo && solo.finalMs;
+      const mine = solo && solo.n === want && solo.finalMs;
       body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>名字</th><th class="num">時間</th><th class="num">答錯</th></tr></thead><tbody>${
         entries.map((e, i) => `<tr class="${e.timeMs === mine ? 'me' : ''}"><td>${i + 1}</td><td>${esc(e.name)}</td><td class="num">${fmtUp(e.timeMs)}</td><td class="num">${e.wrong}</td></tr>`).join('')
       }</tbody></table>`;
@@ -714,7 +727,8 @@
       body.textContent = `讀不到排行榜：${e.message}`;
     }
   }
-  $('#lbBtn').onclick = openLeaderboard;
+  $('#lbBtn').onclick = () => openLeaderboard();
+  $$('.lb-tabs [data-n]').forEach(b => (b.onclick = () => openLeaderboard(+b.dataset.n)));
   $$('.lb-close').forEach(b => (b.onclick = () => $('#lbModal').classList.add('hidden')));
   $('#lbModal').onclick = e => { if (e.target.id === 'lbModal') $('#lbModal').classList.add('hidden'); };
 

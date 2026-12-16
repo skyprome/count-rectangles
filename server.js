@@ -17,7 +17,7 @@ const { Server } = require('socket.io');
 const { generatePuzzle } = require('./public/puzzle');
 const { createKv } = require('./lib/kv');
 const { createLeaderboard } = require('./lib/leaderboard');
-const { createSolo } = require('./lib/solo');
+const { createSolo, cleanRounds } = require('./lib/solo');
 
 const PORT = process.env.PORT || 3000;
 const REDIS_URL = process.env.REDIS_URL || process.env.KV_URL || '';
@@ -155,10 +155,12 @@ const json = fn => async (req, res) => {
 
 app.post('/api/solo/start', json(req => solo.start(req.body || {})));
 app.post('/api/solo/answer', json(req => solo.answer(req.body || {})));
-app.get('/api/leaderboard', json(async (_req, res) => {
-  // 讓 Vercel 的 CDN 快取 5 秒：很多人同時看排行榜時，資料庫只會被查一次
+// /api/leaderboard?n=3 或 ?n=5
+app.get('/api/leaderboard', json(async (req, res) => {
+  const rounds = cleanRounds(req.query.n);
+  // 讓 Vercel 的 CDN 快取 5 秒：很多人同時看排行榜時，資料庫只會被查一次（?n= 不同會分開快取）
   res.set('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=30');
-  return { store: leaderboard.kind, entries: await leaderboard.top(20) };
+  return { store: leaderboard.kind, rounds, entries: await leaderboard.top(20, rounds) };
 }));
 // JSON 格式錯誤、內容太大等：回簡短的 JSON，不要把錯誤堆疊（含檔案路徑）送給使用者
 app.use((err, _req, res, _next) => {
