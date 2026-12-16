@@ -57,6 +57,18 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 沒有設定 `REDIS_URL` 時（例如自己電腦），會自動改用記憶體，不需要裝 Redis。
 本機測試「兩台機器共用 Redis」：`REDIS_TEST_URL=redis://127.0.0.1:6379 npm test`。
 
+## 單人排行賽：伺服器出題、計時，成績存 Supabase
+
+| API | 說明 |
+| --- | --- |
+| `POST /api/solo/start` | 伺服器產生不公開的種子碼，開始時間存在 Redis（30 分鐘 TTL），回傳第 1 題（不含答案） |
+| `POST /api/solo/answer` | 伺服器判斷對錯、累計罰時；5 題都對就用伺服器的時間寫進排行榜 |
+| `GET /api/leaderboard` | 前 20 名，Vercel CDN 快取 5 秒 |
+
+- 排行榜存在 Supabase Postgres（建表：`supabase/schema.sql`）。RLS 只開放讀取，只有伺服器用 secret key 才能寫入。
+- 沒有設定 `SUPABASE_URL` 時改用記憶體，本機不需要 Supabase 也能玩。
+- 本機要接真的 Supabase／Redis：把 `.env.example` 複製成 `.env.local` 填好，再跑 `npm run dev`。
+
 ## 檔案
 
 | 檔案 | 用途 |
@@ -65,4 +77,6 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 | `server.js` | 多人房間、搶答、計分（房間存 Redis 或記憶體）；答案只存在伺服器，結束才公布 |
 | `public/` | 前端畫面 |
 | `test/` | `npm test`：計數正確性（含 14 題參考站實測題）、各題型、種子碼、多人流程、兩台伺服器共用 Redis |
+| `lib/` | 單人排行賽（`solo.js`）、排行榜（`leaderboard.js`）、Redis／記憶體存放（`kv.js`） |
+| `supabase/schema.sql` | 排行榜資料表與 RLS 設定 |
 | `loadtest/` | Vercel 壓力測試腳本 |

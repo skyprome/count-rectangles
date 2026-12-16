@@ -49,7 +49,7 @@
 ## 進度記錄
 （每完成一項請在此更新）
 - [x] 閱讀 repo，確認技術棧（2026-12-16；實際已是 Express + Socket.IO + Upstash Redis，不是純靜態）
-- [ ] v2-1 排行榜 API + 資料庫
+- [ ] v2-1 排行榜 API + 資料庫（程式完成於 branch `v2-1-leaderboard`；待：Supabase 建表、Vercel 設環境變數、線上驗證）
 - [ ] v2-2 登入
 - [ ] v2-3 分數驗證與 rate limiting
 - [ ] v3-1 CI/CD
