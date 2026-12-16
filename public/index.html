@@ -33,7 +33,8 @@
         <button id="joinBtn" class="btn">加入</button>
       </div>
       <div class="divider"></div>
-      <button id="soloBtn" class="btn">👤 單人模式</button>
+      <button id="soloBtn" class="btn">👤 單人排行賽</button>
+      <button id="lbBtn" class="btn ghost">🏆 排行榜</button>
       <button class="btn ghost rules-open">📖 遊戲規則</button>
     </div>
   </section>
@@ -151,12 +152,21 @@
         <li>數出「格子裡數字總和」符合目標的長方形有幾個。目標可能是「7」（剛好等於）、「8 以上」或「5 以下」。<b>單一格也算</b>，長方形可以包含空格，彼此重疊也分開算。</li>
         <li>在板子上拖曳可以<b>標記</b>數過的長方形，會自動幫你算總和，符合目標的會變綠色打勾（只有你看得到）。</li>
         <li><b>多人</b>：按「搶答」後 10 秒內輸入答案。答案會公開；答錯的人這一題不能再答，所有人都答錯就公布答案。先拿到設定分數的人獲勝。</li>
-        <li><b>單人</b>：最快答對 5 題。答錯一次加 30 秒，同一題錯 3 次就失敗。</li>
+        <li><b>單人</b>：最快答對 5 題。答錯一次加 30 秒，同一題錯 3 次就失敗。題目和時間由伺服器負責，完成後成績會進<b>排行榜</b>；用種子碼重玩同一組題目則是練習，不計排行。</li>
       </ol>
       <div class="example">
         <div class="mini-board"><span>7</span><span></span><span>2</span><span></span><span>5</span><span></span><span>3</span><span></span><span>4</span></div>
         <div>目標 <b>7</b> → 答案 <b>5 個</b><br /><span class="muted small">「7」本身、7 和右邊空格、7 和下面空格、右上 2×2（2+5）、最下面一整排（3+4）</span></div>
       </div>
+    </div>
+  </div>
+
+  <!-- 排行榜 -->
+  <div id="lbModal" class="modal hidden">
+    <div class="sheet rules">
+      <div class="sheet-head"><b>🏆 單人排行榜</b><button class="icon-btn lb-close">✕</button></div>
+      <p class="muted small">最快答對 5 題（含答錯罰時）。時間由伺服器計算。</p>
+      <div id="lbBody" class="muted">載入中⋯</div>
     </div>
   </div>
 

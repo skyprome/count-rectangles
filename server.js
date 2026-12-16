@@ -160,6 +160,10 @@ app.get('/api/leaderboard', json(async (_req, res) => {
   res.set('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=30');
   return { store: leaderboard.kind, entries: await leaderboard.top(20) };
 }));
+// JSON 格式錯誤、內容太大等：回簡短的 JSON，不要把錯誤堆疊（含檔案路徑）送給使用者
+app.use((err, _req, res, _next) => {
+  res.status(err.status || 400).json({ error: '請求格式錯誤' });
+});
 
 app.get('/api/stats', async (_req, res) => {
   res.json({

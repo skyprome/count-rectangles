@@ -112,6 +112,9 @@ test('HTTP API：/api/solo/start、/api/solo/answer、/api/leaderboard', async (
     const bad = await post('/api/solo/answer', { sessionId: start.sessionId, idx: 0, value: 'x' });
     assert.equal(bad.status, 400);
     assert.ok((await bad.json()).error);
+    const broken = await fetch(base + '/api/solo/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad' });
+    assert.equal(broken.status, 400);
+    assert.deepEqual(await broken.json(), { error: '請求格式錯誤' });
     const ok = await post('/api/solo/answer', { sessionId: start.sessionId, idx: 0, value: 999 });
     assert.equal(ok.status, 200);
     const lb = await fetch(base + '/api/leaderboard');
