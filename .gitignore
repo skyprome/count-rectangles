@@ -3,3 +3,5 @@ node_modules/
 .vercel
 loadtest/node_modules/
 dump.rdb
+# 金鑰與連線字串（本機用），絕對不要 commit
+.env*.local
