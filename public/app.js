@@ -556,6 +556,13 @@
     if (soloStarting) return;
     n = cleanN(n);
     let s;
+    // 排行賽要有名字（會顯示在排行榜上）；練習模式不需要
+    if (typeof seed !== 'string' && !myName()) {
+      if (mode === 'solo') quitSolo(); // 在結算畫面按「新題目」時，先回首頁才看得到名字欄位
+      toast('先輸入你的名字，排行榜會顯示它');
+      $('#nameInput').focus();
+      return;
+    }
     if (typeof seed !== 'string') {
       soloStarting = true;
       try {
