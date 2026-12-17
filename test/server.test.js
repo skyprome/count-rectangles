@@ -121,3 +121,33 @@ test('一間房最多 15 人，每人顏色都不同，第 16 人進不去', asy
   await wait(200);
   assert.deepStrictEqual(extra.errors, ['房間已滿（最多 15 人）']);
 });
+
+test('大家都主動離開後重新進房：回到大廳、題數歸零；還有人在玩時則接回原本的題數', async () => {
+  await new Promise(r => (server.listening ? r() : server.once('listening', r)));
+  const url = `http://localhost:${server.address().port}`;
+  const a = client(url);
+  a.emit('join', { create: true, name: 'A', playerId: 'ra' });
+  await wait(200);
+  const code = a.last().code;
+  const b = client(url);
+  b.emit('join', { code, name: 'B', playerId: 'rb' });
+  await wait(150);
+  a.emit('start'); await wait(100);
+  a.emit('skip'); await wait(100);
+  a.emit('next'); await wait(150);
+  assert.strictEqual(a.last().roundNo, 2);
+
+  // B 離開、A 還在玩 → B 回來接上第 2 題
+  b.emit('leave'); await wait(100);
+  b.emit('join', { code, name: 'B', playerId: 'rb' }); await wait(150);
+  assert.deepStrictEqual([b.last().phase, b.last().roundNo], ['playing', 2]);
+
+  // 兩個人都離開 → 房間重置
+  a.emit('leave'); await wait(100);
+  b.emit('leave'); await wait(100);
+  b.emit('join', { code, name: 'B', playerId: 'rb' }); await wait(150);
+  const st = b.last();
+  assert.deepStrictEqual([st.phase, st.roundNo, st.round], ['lobby', 0, null]);
+  assert.deepStrictEqual(st.players.map(p => [p.id, p.score]), [['rb', 0]]);
+  assert.strictEqual(st.hostId, 'rb');
+});

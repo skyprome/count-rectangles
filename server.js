@@ -298,6 +298,18 @@ function ensureHost(room) {
   }
 }
 
+/** 房間回到全新的大廳：題數歸零、清掉已離線的玩家與分數（設定保留） */
+function resetRoom(room) {
+  room.phase = 'lobby';
+  room.round = null;
+  room.roundNo = 0;
+  room.players = room.players.filter(online);
+  for (const p of room.players) p.score = 0;
+  room.hostId = room.players[0] ? room.players[0].id : null;
+  room.log = [];
+  addLog(room, '大家都離開了，房間已重置');
+}
+
 function nextColor(room) {
   const used = new Set(room.players.map(p => p.color));
   return COLORS.find(c => !used.has(c)) || COLORS[room.players.length % COLORS.length];
@@ -518,6 +530,12 @@ io.on('connection', socket => {
         if (explicit && room.phase === 'lobby') {
           room.players = room.players.filter(p => p !== me);
           addLog(room, `${me.name} 離開房間`);
+        }
+        // 最後一位在線玩家「主動按離開」→ 這場遊戲結束，房間回到全新的大廳。
+        // 只看主動離開：重新整理、網路斷線（disconnect）時要能接回原本的遊戲，所以不重置。
+        if (explicit && !room.players.some(online)) {
+          resetRoom(room);
+          return { changed: true };
         }
         ensureHost(room);
         if (room.phase === 'playing') checkAllOut(room);

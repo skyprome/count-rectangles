@@ -382,7 +382,8 @@
     if (S && S.phase !== 'lobby' && !confirm('確定要離開這場遊戲嗎？')) return;
     if (socket) socket.emit('leave');
     sessionStorage.removeItem('cr_room');
-    S = null;
+    S = prev = null;
+    boardKey = controlsKey = ''; // 下次進房一定重畫，不沿用上一場的畫面
     mode = 'home';
     Pad.close();
     history.replaceState(null, '', '/');
