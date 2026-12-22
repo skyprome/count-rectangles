@@ -42,7 +42,8 @@
 
       <div class="card home-card">
         <div id="authRow" class="auth-row hidden">
-          <span id="authText" class="small"></span>
+          <span id="authAvatar" class="avatar" aria-hidden="true"></span>
+          <div class="auth-info"><b id="authText"></b><span id="authSub" class="small"></span></div>
           <button id="authBtn" class="btn small"></button>
         </div>
         <label class="field"><span>你的名字</span>
@@ -66,6 +67,13 @@
             <button id="lbBtn" class="btn ghost">排行榜</button>
             <button class="btn ghost rules-open">遊戲規則</button>
           </div>
+        </div>
+      </div>
+      <div id="liveInfo" class="live-info hidden">
+        <p id="liveRooms" class="live-rooms hidden"></p>
+        <div class="records">
+          <span class="records-title">目前最快</span>
+          <div id="liveRecords" class="records-list"></div>
         </div>
       </div>
     </div>
@@ -214,6 +222,7 @@
       <div class="sheet-body">
         <p class="muted small lb-desc">最快答對全部題目（含答錯罰時）。時間由伺服器計算。</p>
         <div class="lb-tabs"><button class="btn small" data-n="1">1 題</button><button class="btn small" data-n="3">3 題</button><button class="btn small" data-n="5">5 題</button></div>
+        <div id="lbMine" class="lb-mine hidden"></div>
         <div id="lbBody" class="lb-body muted">載入中⋯</div>
       </div>
     </div>
