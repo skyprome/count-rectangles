@@ -504,11 +504,11 @@
       c.innerHTML = '<button id="buzzBtn" class="buzz">搶答</button><div class="muted small center">想好答案就按，或按空白鍵</div>';
       $('#buzzBtn').onclick = () => socket.emit('buzz');
     } else if (m === 'out') {
-      c.innerHTML = '<div class="status">這題你答錯了<span class="sub">等其他人作答</span></div>';
+      c.innerHTML = '<div class="status bad">這題你答錯了<span class="sub">等其他人作答</span></div>';
     } else if (m === 'mine') {
-      c.innerHTML = '<div class="status">輪到你作答！<span class="sub">10 秒內輸入答案</span></div>';
+      c.innerHTML = '<div class="status buzz-active">輪到你作答！<span class="sub">10 秒內輸入答案</span></div>';
     } else if (m === 'other') {
-      c.innerHTML = `<div class="status">🔔 ${esc(buzzer ? buzzer.name : '有人')} 作答中⋯</div>`;
+      c.innerHTML = `<div class="status buzz-active">🔔 ${esc(buzzer ? buzzer.name : '有人')} 作答中⋯</div>`;
     } else if (m === 'reveal') {
       c.innerHTML = (winner
         ? `<div class="status good">${esc(winner.name)} 答對了！<span class="sub">答案是 ${r.answer} 個</span></div>`
@@ -707,10 +707,10 @@
       $('#side').classList.remove('hidden');
       $('.game-layout').classList.remove('solo');
       showReveal(res.rects, res.answer, solo.puzzle);
-      html = `<div class="status">同一題答錯 3 次，挑戰失敗<span class="sub">這題答案是 ${res.answer} 個，右邊可以看解答<br>種子碼 ${esc(solo.seed)}</span></div>`;
+      html = `<div class="status bad">同一題答錯 3 次，挑戰失敗<span class="sub">這題答案是 ${res.answer} 個，右邊可以看解答<br>種子碼 ${esc(solo.seed)}</span></div>`;
       setFeedback('');
     }
-    html += '<div class="row-gap"><button id="againSolo" class="btn primary big" style="flex:1">新題目</button><button id="sameSolo" class="btn big">同一組再玩</button><button id="lbSolo" class="btn big">排行榜</button><button id="homeSolo" class="btn big">回首頁</button></div>';
+    html += '<div class="solo-actions"><button id="againSolo" class="btn primary big solo-main">新題目</button><button id="sameSolo" class="btn">同一組再玩</button><button id="lbSolo" class="btn">排行榜</button><button id="homeSolo" class="btn ghost">回首頁</button></div>';
     $('#controls').innerHTML = html;
     const seed = solo.seed, n = solo.n;
     $('#againSolo').onclick = () => startSolo(undefined, n);

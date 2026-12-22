@@ -111,31 +111,39 @@
 
     <div class="game-layout">
       <div class="stage">
-        <div class="target">
-          <div class="target-label">目標</div>
-          <div id="targetText" class="target-text"></div>
-          <div id="typeTag" class="type-tag"></div>
+        <div class="card board-card">
+          <div class="target">
+            <div class="target-label">目標</div>
+            <div id="targetText" class="target-text"></div>
+            <div id="typeTag" class="type-tag"></div>
+          </div>
+          <div class="board-wrap">
+            <div id="board" class="board"></div>
+          </div>
+          <div id="selInfo" class="sel-info"></div>
+          <div class="mark-row">
+            <span id="markCount" class="muted small">已標記 0 個</span>
+            <div class="mark-actions">
+              <button id="undoBtn" class="btn tiny ghost">↶ 復原</button>
+              <button id="clearBtn" class="btn tiny ghost">⌫ 全部清除</button>
+            </div>
+          </div>
         </div>
-        <div id="board" class="board"></div>
-        <div class="mark-row">
-          <span id="markCount" class="muted small">已標記 0 個</span>
-          <button id="undoBtn" class="btn tiny ghost">↶ 復原</button>
-          <button id="clearBtn" class="btn tiny ghost">⌫ 全部清除</button>
+        <div class="stage-controls">
+          <div id="feedback" class="feedback"></div>
+          <div id="controls" class="controls"></div>
         </div>
-        <div id="selInfo" class="sel-info"></div>
-        <div id="feedback" class="feedback"></div>
-        <div id="controls" class="controls"></div>
       </div>
 
       <aside id="side" class="side">
         <div class="card pad multi-only">
-          <h2>分數 <span id="winTag" class="muted small"></span></h2>
-          <ul id="scores" class="players"></ul>
+          <h2>分數 <span id="winTag" class="count-pill"></span></h2>
+          <ul id="scores" class="players score-players"></ul>
         </div>
         <div id="revealCard" class="card pad hidden">
-          <h2>解答 <span id="revealCount" class="muted"></span></h2>
-          <p class="muted small">點一下可以在板子上看到那個長方形</p>
-          <button id="playAllBtn" class="btn tiny">▶ 逐一播放</button>
+          <h2>解答 <span id="revealCount" class="count-pill"></span></h2>
+          <p class="muted small reveal-hint">點一下可以在板子上看到那個長方形</p>
+          <button id="playAllBtn" class="btn small">▶ 逐一播放</button>
           <div id="rectDesc" class="rect-desc"></div>
           <div id="rectList" class="chips"></div>
         </div>
@@ -148,16 +156,16 @@
   </section>
 
   <!-- 數字鍵盤 -->
-  <div id="padModal" class="modal hidden">
-    <div class="sheet">
-      <div class="sheet-head"><b>輸入答案</b><span id="padTimer" class="muted"></span></div>
+  <div id="padModal" class="modal pad-modal hidden">
+    <div class="sheet pad-sheet">
+      <div class="sheet-head"><b>輸入答案</b><span id="padTimer" class="pad-timer"></span></div>
       <div id="padDisplay" class="pad-display placeholder">個數</div>
       <div class="keypad">
-        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="del" aria-label="刪除一個數字">⌫</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="del" class="del" aria-label="刪除一個數字">⌫</button>
         <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="0">0</button>
         <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="ok" class="ok">送出</button>
       </div>
-      <button id="padClose" class="btn tiny ghost pad-close">取消</button>
+      <button id="padClose" class="btn small ghost pad-close">取消</button>
     </div>
   </div>
 
