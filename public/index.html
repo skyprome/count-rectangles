@@ -4,6 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>數長方形</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" />
+  <meta name="theme-color" content="#f3f5f9" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -19,35 +23,49 @@
 
   <!-- 首頁 -->
   <section id="home" class="screen">
-    <div class="card home-card">
-      <div class="home-head">
-        <div class="eyebrow">魔鬼的計謀 3 · 粉絲練習版</div>
-        <h1>數長方形</h1>
-        <p class="muted subtitle">數出格子總和符合目標的長方形有幾個</p>
+    <div class="home">
+      <div class="hero">
+        <h1 class="hero-title">數長方形</h1>
+        <p class="hero-sub">在數字格子裡，數出總和符合目標的長方形有幾個。</p>
+        <figure class="demo" aria-label="範例：目標 7，答案 5 個">
+          <div class="demo-head"><span>目標</span><b>7</b></div>
+          <div class="demo-board" aria-hidden="true">
+            <span>7</span><span></span><span>2</span>
+            <span></span><span>5</span><span></span>
+            <span>3</span><span></span><span>4</span>
+            <i class="demo-rect"><em>= 7</em></i>
+          </div>
+          <figcaption>這一盤有 <b>5 個</b>，你能找到幾個？</figcaption>
+        </figure>
+        <p class="hero-credit">《魔鬼的計謀》粉絲練習版</p>
       </div>
-      <div id="authRow" class="auth-row hidden">
-        <span id="authText" class="small"></span>
-        <button id="authBtn" class="btn small"></button>
-      </div>
-      <label class="field"><span>你的名字</span>
-        <input id="nameInput" maxlength="12" placeholder="多人房間和排行榜上顯示的名字" autocomplete="nickname" />
-      </label>
-      <div class="home-group">
-        <button id="createBtn" class="btn primary">建立房間</button>
-        <div class="join-row">
-          <input id="codeInput" maxlength="4" placeholder="輸入 4 碼房間代碼" autocomplete="off" aria-label="房間代碼" />
-          <button id="joinBtn" class="btn">加入</button>
+
+      <div class="card home-card">
+        <div id="authRow" class="auth-row hidden">
+          <span id="authText" class="small"></span>
+          <button id="authBtn" class="btn small"></button>
         </div>
-      </div>
-      <div class="divider"></div>
-      <div class="home-group">
-        <div class="solo-row">
-          <button id="soloBtn" class="btn">👤 單人排行賽</button>
-          <select id="soloN" aria-label="一局幾題"><option value="1">1 題</option><option value="3">3 題</option><option value="5">5 題</option></select>
+        <label class="field"><span>你的名字</span>
+          <input id="nameInput" maxlength="12" placeholder="會顯示在房間和排行榜上" autocomplete="nickname" />
+        </label>
+        <div class="home-group">
+          <h2 class="group-title">和朋友一起玩</h2>
+          <button id="createBtn" class="btn primary">建立房間</button>
+          <div class="join-row">
+            <input id="codeInput" maxlength="4" placeholder="4 碼房間代碼" autocomplete="off" aria-label="房間代碼" />
+            <button id="joinBtn" class="btn">加入</button>
+          </div>
         </div>
-        <div class="home-links">
-          <button id="lbBtn" class="btn ghost">🏆 排行榜</button>
-          <button class="btn ghost rules-open">📖 遊戲規則</button>
+        <div class="home-group">
+          <h2 class="group-title">自己挑戰</h2>
+          <div class="solo-row">
+            <button id="soloBtn" class="btn dark">開始單人排行賽</button>
+            <select id="soloN" aria-label="一局幾題"><option value="1">1 題</option><option value="3">3 題</option><option value="5">5 題</option></select>
+          </div>
+          <div class="home-links">
+            <button id="lbBtn" class="btn ghost">排行榜</button>
+            <button class="btn ghost rules-open">遊戲規則</button>
+          </div>
         </div>
       </div>
     </div>
@@ -192,7 +210,7 @@
   <!-- 排行榜 -->
   <div id="lbModal" class="modal modal-center hidden">
     <div class="sheet rules">
-      <div class="sheet-head"><b>🏆 單人排行榜</b><button class="icon-btn lb-close" aria-label="關閉排行榜">✕</button></div>
+      <div class="sheet-head"><b>單人排行榜</b><button class="icon-btn lb-close" aria-label="關閉排行榜">✕</button></div>
       <div class="sheet-body">
         <p class="muted small lb-desc">最快答對全部題目（含答錯罰時）。時間由伺服器計算。</p>
         <div class="lb-tabs"><button class="btn small" data-n="1">1 題</button><button class="btn small" data-n="3">3 題</button><button class="btn small" data-n="5">5 題</button></div>
