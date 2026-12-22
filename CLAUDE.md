@@ -50,7 +50,7 @@
 （每完成一項請在此更新）
 - [x] 閱讀 repo，確認技術棧（2026-12-16；實際已是 Express + Socket.IO + Upstash Redis，不是純靜態）
 - [x] v2-1 排行榜 API + 資料庫（2026-12-22 確認上線；Supabase Postgres，3 題／5 題分榜）
-- [ ] v2-2 登入（程式完成於 branch `v2-2-auth`；待：Google Cloud 與 Supabase 後台設定、Preview 驗證）
+- [x] v2-2 登入（2026-12-22 於 Preview 驗證通過並合併；Supabase Auth + Google，訪客可玩但不上榜）
 - [ ] v2-3 分數驗證與 rate limiting
 - [ ] v3-1 CI/CD
 - [ ] v3-2 監控
