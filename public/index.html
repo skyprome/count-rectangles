@@ -24,6 +24,10 @@
       <div class="eyebrow">魔鬼的計謀 3 · 粉絲練習版</div>
       <h1>數長方形</h1>
       <p class="muted">數出格子總和符合目標的長方形有幾個</p>
+      <div id="authRow" class="auth-row hidden">
+        <span id="authText" class="muted small"></span>
+        <button id="authBtn" class="btn small"></button>
+      </div>
       <label class="field"><span>你的名字</span>
         <input id="nameInput" maxlength="12" placeholder="多人房間和排行榜上顯示的名字" autocomplete="nickname" />
       </label>
@@ -155,7 +159,7 @@
         <li>數出「格子裡數字總和」符合目標的長方形有幾個。目標可能是「7」（剛好等於）、「8 以上」或「5 以下」。<b>單一格也算</b>，長方形可以包含空格，彼此重疊也分開算。</li>
         <li>在板子上拖曳可以<b>標記</b>數過的長方形，會自動幫你算總和，符合目標的會變綠色打勾（只有你看得到）。</li>
         <li><b>多人</b>：按「搶答」後 10 秒內輸入答案。答案會公開；答錯的人這一題不能再答，所有人都答錯就公布答案。先拿到設定分數的人獲勝。</li>
-        <li><b>單人</b>：最快答對 3 題或 5 題（首頁可選）。答錯一次加 30 秒，同一題錯 3 次就失敗。題目和時間由伺服器負責，完成後成績會進<b>排行榜</b>；用種子碼重玩同一組題目則是練習，不計排行。</li>
+        <li><b>單人</b>：最快答對 3 題或 5 題（首頁可選）。答錯一次加 30 秒，同一題錯 3 次就失敗。題目和時間由伺服器負責，用 Google 登入後，完成的成績會進<b>排行榜</b>；用種子碼重玩同一組題目則是練習，不計排行。</li>
       </ol>
       <div class="example">
         <div class="mini-board"><span>7</span><span></span><span>2</span><span></span><span>5</span><span></span><span>3</span><span></span><span>4</span></div>
@@ -179,6 +183,7 @@
 
   <script src="puzzle.js"></script>
   <script src="/socket.io/socket.io.js"></script>
+  <script src="auth.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -537,11 +537,27 @@
   let solo = null;
   let soloStarting = false;
 
-  async function api(path, body) {
+  // ---------- 登入（auth.js） ----------
+  function renderAuth() {
+    $('#authRow').classList.toggle('hidden', !Auth.available);
+    $('#authText').textContent = Auth.user ? `已登入：${Auth.user.name || 'Google 帳號'}` : '登入後，單人成績才會上排行榜';
+    $('#authBtn').textContent = Auth.user ? '登出' : '用 Google 登入';
+    // 第一次登入、還沒取名字的人，先幫忙帶入 Google 名字（可以自己改）
+    if (Auth.user && !$('#nameInput').value) $('#nameInput').value = Auth.user.name.slice(0, 12);
+    if (Auth.error) { toast(Auth.error); Auth.error = ''; }
+  }
+  Auth.onChange(renderAuth);
+  $('#authBtn').onclick = async () => {
+    try { await (Auth.user ? Auth.logout() : Auth.login()); }
+    catch (e) { toast(`登入／登出失敗：${e.message}`); }
+  };
+
+  async function api(path, body, token) {
     const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+    if (token) opt.headers.Authorization = `Bearer ${token}`;
     const res = await fetch(path, opt);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `伺服器錯誤（${res.status}）`);
+    if (!res.ok) throw Object.assign(new Error(data.error || `伺服器錯誤（${res.status}）`), { status: res.status });
     return data;
   }
 
@@ -556,8 +572,13 @@
     if (soloStarting) return;
     n = cleanN(n);
     let s;
-    // 排行賽要有名字（會顯示在排行榜上）；練習模式不需要
-    if (typeof seed !== 'string' && !myName()) {
+    if (typeof seed !== 'string') {
+      soloStarting = true; // 等登入狀態時，避免連點開兩局
+      await Auth.ready;
+      soloStarting = false;
+    }
+    // 成績會上榜的人要有名字；練習模式和訪客不需要
+    if (typeof seed !== 'string' && (Auth.user || !Auth.requireLogin) && !myName()) {
       if (mode === 'solo') quitSolo(); // 在結算畫面按「新題目」時，先回首頁才看得到名字欄位
       toast('先輸入你的名字，排行榜會顯示它');
       $('#nameInput').focus();
@@ -566,9 +587,11 @@
     if (typeof seed !== 'string') {
       soloStarting = true;
       try {
-        const d = await api('/api/solo/start', { name: myName(), n });
-        s = { ranked: true, sessionId: d.sessionId, seed: null, n: d.n, puzzle: d.puzzle };
+        const d = await api('/api/solo/start', { name: myName(), n }, await Auth.token());
+        s = { ranked: true, counted: d.counted, sessionId: d.sessionId, seed: null, n: d.n, puzzle: d.puzzle };
       } catch (e) {
+        // 登入有問題時要講清楚，不能讓玩家以為這局會上榜
+        if (e.status === 401 || e.status === 503) { toast(e.message); return; }
         toast('連不到伺服器，改玩練習模式（不計排行）');
         seed = P.newSeed();
       } finally {
@@ -593,7 +616,7 @@
   function soloRound() {
     const p = solo.puzzle;
     solo.wrong = 0;
-    $('#gameLeft').innerHTML = `${solo.idx + 1} / ${solo.n} <span class="ranked-tag">${solo.ranked ? '排行賽' : '練習'}</span>`;
+    $('#gameLeft').innerHTML = `${solo.idx + 1} / ${solo.n} <span class="ranked-tag">${!solo.ranked ? '練習' : solo.counted ? '排行賽' : '訪客（不計排行）'}</span>`;
     $('#targetText').innerHTML = targetHTML(p.label);
     $('#typeTag').textContent = p.typeLabel;
     Board.draw(p.labels, p.cells, { scale: p.scale, target: p.target, op: p.op });
@@ -676,6 +699,7 @@
       const isBest = !best || time < best;
       if (isBest) localStorage.setItem(bestKey, String(time));
       const rankLine = !solo.ranked ? '練習模式，不計排行'
+        : res.guest ? (Auth.available ? '訪客成績不計排行，回首頁用 Google 登入後就能上榜' : '這個網站還沒有開放登入，成績不計排行')
         : res.rank ? `🏆 排行榜第 <b>${res.rank}</b> 名` : esc(res.rankError || '');
       html = `<div class="status win">🎉 完成 ${solo.n} 題！<span class="sub">用時 ${fmtUp(time)}${isBest ? '　新紀錄！' : `　最佳紀錄 ${fmtUp(best)}`}<br>${rankLine}<br>種子碼 <b>${esc(solo.seed)}</b>（把 ${esc(share)} 傳給朋友，就能挑戰同一組題目）</span></div>`;
     } else {

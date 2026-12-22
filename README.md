@@ -61,12 +61,14 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 
 | API | 說明 |
 | --- | --- |
+| `GET /api/config` | 給瀏覽器的登入設定（只有可公開的 publishable key） |
 | `POST /api/solo/start` | `{ name, n: 3 或 5 }`。伺服器產生不公開的種子碼，開始時間存在 Redis（30 分鐘 TTL），回傳第 1 題（不含答案） |
 | `POST /api/solo/answer` | 伺服器判斷對錯、累計罰時；全部答對就用伺服器的時間寫進排行榜 |
 | `GET /api/leaderboard?n=3` | 該題數的前 20 名，Vercel CDN 快取 5 秒 |
 
 - 排行榜存在 Supabase Postgres（建表：`supabase/schema.sql`）。RLS 只開放讀取，只有伺服器用 secret key 才能寫入。
-- 沒有設定 `SUPABASE_URL` 時改用記憶體，本機不需要 Supabase 也能玩。
+- **登入**：Supabase Auth + Google。瀏覽器拿到 token 後放在 `Authorization` 標頭，由 `lib/auth.js` 驗證。訪客可以玩，但成績不上榜。
+- 沒有設定 `SUPABASE_URL` 時改用記憶體，也不需要登入，本機不需要 Supabase 也能玩。
 - 本機要接真的 Supabase／Redis：把 `.env.example` 複製成 `.env.local` 填好，再跑 `npm run dev`。
 
 ## 檔案
@@ -77,6 +79,6 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 | `server.js` | 多人房間、搶答、計分（房間存 Redis 或記憶體）；答案只存在伺服器，結束才公布 |
 | `public/` | 前端畫面 |
 | `test/` | `npm test`：計數正確性（含 14 題參考站實測題）、各題型、種子碼、多人流程、兩台伺服器共用 Redis |
-| `lib/` | 單人排行賽（`solo.js`）、排行榜（`leaderboard.js`）、Redis／記憶體存放（`kv.js`） |
+| `lib/` | 單人排行賽（`solo.js`）、排行榜（`leaderboard.js`）、Redis／記憶體存放（`kv.js`）、登入驗證（`auth.js`） |
 | `supabase/schema.sql` | 排行榜資料表與 RLS 設定 |
 | `loadtest/` | Vercel 壓力測試腳本 |

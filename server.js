@@ -18,6 +18,7 @@ const { generatePuzzle } = require('./public/puzzle');
 const { createKv } = require('./lib/kv');
 const { createLeaderboard } = require('./lib/leaderboard');
 const { createSolo, cleanRounds } = require('./lib/solo');
+const { createAuth } = require('./lib/auth');
 
 const PORT = process.env.PORT || 3000;
 const REDIS_URL = process.env.REDIS_URL || process.env.KV_URL || '';
@@ -140,7 +141,10 @@ if (REDIS_URL) {
 // ---------------------------------------------------------------------------
 
 const leaderboard = createLeaderboard();
-const solo = createSolo({ kv: createKv(redis), leaderboard });
+const auth = createAuth();
+// 接上真的資料庫時，一定要登入才能上榜；本機用記憶體時不用登入，方便開發
+const requireLogin = leaderboard.kind === 'supabase';
+const solo = createSolo({ kv: createKv(redis), leaderboard, requireLogin });
 
 /** 包一層：回傳 JSON；預期中的錯誤（有 status）照實告訴前端，其他錯誤只說「伺服器錯誤」 */
 const json = fn => async (req, res) => {
@@ -153,7 +157,9 @@ const json = fn => async (req, res) => {
   }
 };
 
-app.post('/api/solo/start', json(req => solo.start(req.body || {})));
+// 給瀏覽器的設定。這裡的 key 是可以公開的 publishable key，不是 secret key
+app.get('/api/config', json(async () => ({ requireLogin, auth: auth.publicConfig })));
+app.post('/api/solo/start', json(async req => solo.start(req.body || {}, await auth.userFrom(req))));
 app.post('/api/solo/answer', json(req => solo.answer(req.body || {})));
 // /api/leaderboard?n=3 或 ?n=5
 app.get('/api/leaderboard', json(async (req, res) => {
