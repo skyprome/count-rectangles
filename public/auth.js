@@ -55,9 +55,7 @@ window.Auth = (() => {
       A.error = `登入沒有完成：${q.get('error_description') || q.get('error')}`;
       history.replaceState(null, '', location.pathname);
     }
-    const res = await fetch('/api/config');
-    if (!res.ok) throw new Error('讀不到網站設定');
-    const cfg = await res.json();
+    const cfg = await window.siteConfig; // 由 monitor.js 抓取
     A.requireLogin = cfg.requireLogin;
     if (!cfg.auth) return;
     await loadSdk();
