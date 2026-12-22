@@ -32,7 +32,7 @@
 
 ## 在自己電腦上跑（Windows PowerShell）
 
-需要 Node.js 20 以上。
+需要 Node.js 22 以上。
 
 ```powershell
 npm install
@@ -70,6 +70,11 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 - **登入**：Supabase Auth + Google。瀏覽器拿到 token 後放在 `Authorization` 標頭，由 `lib/auth.js` 驗證。訪客可以玩，但成績不上榜。
 - 沒有設定 `SUPABASE_URL` 時改用記憶體，也不需要登入，本機不需要 Supabase 也能玩。
 - 本機要接真的 Supabase／Redis：把 `.env.example` 複製成 `.env.local` 填好，再跑 `npm run dev`。
+
+## CI/CD
+
+- **CI**：開 PR 或推到 `main` 時，GitHub Actions（`.github/workflows/ci.yml`）會開一台新機器和一個 Redis 容器，跑全部測試。
+- **CD**：Vercel 替每個 PR 產生 Preview 網址；合併進 `main` 後自動更新正式站。
 
 ## 檔案
 
