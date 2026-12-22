@@ -93,3 +93,31 @@ test('兩台伺服器共用 Redis：跨機器加入、廣播、搶答只有一�
     s2.kill();
   }
 });
+
+test('單人排行賽跨機器：在 A 開局、在 B 作答；同時送到兩台只算一次', { skip: !URL && '沒有設定 REDIS_TEST_URL' }, async () => {
+  const Redis = require('ioredis');
+  const { generateSet } = require('../public/puzzle');
+  const db = new Redis(URL);
+  const servers = [startServer(4203), startServer(4204)];
+  const [A, B] = ['http://localhost:4203', 'http://localhost:4204'];
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    for (const url of [A, B]) {
+      let up = false;
+      for (let i = 0; i < 50 && !up; i++) { up = await fetch(`${url}/healthz`).then(r => r.ok, () => false); if (!up) await wait(100); }
+      assert.ok(up, `${url} 沒有啟動`);
+    }
+    const { sessionId } = await (await post(`${A}/api/solo/start`, { name: '測試', n: 3 })).json();
+    const { seed } = JSON.parse(await db.get(`solo:${sessionId}`));
+    const [first, second] = generateSet(seed, 3, 'mixed').map(p => p.answer);
+
+    const res = await post(`${B}/api/solo/answer`, { sessionId, idx: 0, value: first });
+    assert.strictEqual((await res.json()).idx, 1);
+
+    const both = await Promise.all([A, B].map(url => post(`${url}/api/solo/answer`, { sessionId, idx: 1, value: second })));
+    assert.deepStrictEqual(both.map(r => r.status).sort(), [200, 409]);
+  } finally {
+    servers.forEach(p => p.kill());
+    db.disconnect();
+  }
+});
