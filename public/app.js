@@ -616,7 +616,7 @@
   function soloRound() {
     const p = solo.puzzle;
     solo.wrong = 0;
-    $('#gameLeft').innerHTML = `${solo.idx + 1} / ${solo.n} <span class="ranked-tag">${!solo.ranked ? '練習' : solo.counted ? '排行賽' : '訪客（不計排行）'}</span>`;
+    $('#gameLeft').innerHTML = `第 ${solo.idx + 1} / ${solo.n} 題 <span class="ranked-tag">${!solo.ranked ? '練習' : solo.counted ? '排行賽' : '訪客（不計排行）'}</span>`;
     $('#targetText').innerHTML = targetHTML(p.label);
     $('#typeTag').textContent = p.typeLabel;
     Board.draw(p.labels, p.cells, { scale: p.scale, target: p.target, op: p.op });
@@ -631,7 +631,7 @@
 
   function soloChances() {
     const left = 3 - solo.wrong;
-    $('#chances').textContent = '●'.repeat(left) + '○'.repeat(3 - left);
+    $('#chances').textContent = `機會 ${'●'.repeat(left)}${'○'.repeat(3 - left)}`; // 這題還能答錯幾次，不是題數
   }
 
   /** 練習模式在瀏覽器判斷，回傳格式和伺服器的 /api/solo/answer 一樣 */
