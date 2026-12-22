@@ -161,7 +161,7 @@ const json = fn => async (req, res) => {
 app.get('/api/config', json(async () => ({ requireLogin, auth: auth.publicConfig })));
 app.post('/api/solo/start', json(async req => solo.start(req.body || {}, await auth.userFrom(req))));
 app.post('/api/solo/answer', json(req => solo.answer(req.body || {})));
-// /api/leaderboard?n=3 或 ?n=5
+// /api/leaderboard?n=1、?n=3 或 ?n=5
 app.get('/api/leaderboard', json(async (req, res) => {
   const rounds = cleanRounds(req.query.n);
   // 讓 Vercel 的 CDN 快取 5 秒：很多人同時看排行榜時，資料庫只會被查一次（?n= 不同會分開快取）

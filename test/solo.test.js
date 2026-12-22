@@ -29,7 +29,7 @@ test('排行賽：給玩家的題目不含答案', async () => {
   assert.equal(r.seed, undefined);
 });
 
-for (const N of [3, 5]) test(`排行賽 ${N} 題：全部答對 → 用伺服器的時間（含罰時）寫進 ${N} 題排行榜`, async () => {
+for (const N of [1, 3, 5]) test(`排行賽 ${N} 題：全部答對 → 用伺服器的時間（含罰時）寫進 ${N} 題排行榜`, async () => {
   const { solo, clock, leaderboard, answers } = setup();
   const { sessionId, n } = await solo.start({ name: '小明', n: N });
   assert.equal(n, N);

@@ -11,11 +11,11 @@ create table if not exists public.scores (
   created_at  timestamptz not null default now()
 );
 
--- 一局幾題（3 或 5），排行榜依題數分開排
+-- 一局幾題（1、3 或 5），排行榜依題數分開排
 -- 用 add column if not exists：舊版已經建好表的人，重新執行這整段也會補上這個欄位
 alter table public.scores add column if not exists rounds smallint not null default 5;
 alter table public.scores drop constraint if exists scores_rounds_check;
-alter table public.scores add constraint scores_rounds_check check (rounds in (3, 5));
+alter table public.scores add constraint scores_rounds_check check (rounds in (1, 3, 5));
 
 drop index if exists scores_time_idx;
 create index if not exists scores_rounds_time_idx on public.scores (rounds, time_ms, created_at);
