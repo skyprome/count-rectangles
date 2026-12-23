@@ -83,6 +83,15 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 - 送出前會拿掉登入 token、cookie、玩家送出的內容和網址參數。
 - 確認監控有在運作（正式站不開放）：伺服器端開 `/api/debug/error`，瀏覽器端開 `/?debug=error`。
 
+## 壓力測試
+
+Vercel 的 Hobby 方案[不允許壓力測試](https://vercel.com/kb/guide/what-s-vercel-s-policy-regarding-load-testing-deployments)，所以分成兩種：
+
+- **壓力測試**（打自己的機器）：GitHub → Actions → **Load test** → Run workflow，結果在 Summary 頁面。本機要先安裝 k6，再跑 `node loadtest/run.js`。
+- **線上延遲**（一次一個請求，等於正常瀏覽）：`node loadtest/probe.js https://你的網址`。
+
+`loadtest/loadtest.js` 會同時開很多連線，請不要對 Vercel 執行，只用在 `http://localhost:3000`。
+
 ## 檔案
 
 | 檔案 | 用途 |
@@ -93,4 +102,4 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 | `test/` | `npm test`：計數正確性（含 14 題參考站實測題）、各題型、種子碼、多人流程、兩台伺服器共用 Redis |
 | `lib/` | 單人排行賽（`solo.js`）、排行榜（`leaderboard.js`）、Redis／記憶體存放（`kv.js`）、登入驗證（`auth.js`） |
 | `supabase/schema.sql` | 排行榜資料表與 RLS 設定 |
-| `loadtest/` | Vercel 壓力測試腳本 |
+| `loadtest/` | k6 壓力測試（`run.js`、`k6-solo.js`）、線上延遲量測（`probe.js`）、原本的多人連線測試（`loadtest.js`） |

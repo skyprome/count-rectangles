@@ -2,6 +2,7 @@ node_modules/
 .env
 .vercel
 loadtest/node_modules/
+loadtest/k6-results.json
 dump.rdb
 # 金鑰與連線字串（本機用），絕對不要 commit
 .env*.local

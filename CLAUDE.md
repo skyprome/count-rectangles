@@ -24,7 +24,7 @@
 ### v3：維運（DevOps + 可觀測性）
 1. **CI/CD**：GitHub Actions 跑測試 + Vercel Preview Deployment（每個 PR 自動產生預覽網址）
 2. **監控**：Vercel Analytics、Sentry 錯誤追蹤
-3. **壓力測試**：用 k6 模擬數百玩家同時送分，記錄延遲、cold start、錯誤率，產出可放進報告的數據
+3. **壓力測試**：用 k6 模擬數百玩家同時遊玩，記錄延遲、錯誤率（在自己的機器上跑；Vercel Hobby 不允許壓力測試）；Vercel 只用 `loadtest/probe.js` 量測單人延遲與 cold start
 
 ### 加分選項（視時間擇一）
 - 同一遊戲部署到 AWS（S3 + CloudFront + Lambda + DynamoDB）並與 Vercel 比較成本、延遲、複雜度
@@ -53,6 +53,6 @@
 - [x] v2-2 登入（2026-12-22 於 Preview 驗證通過並合併；Supabase Auth + Google，訪客可玩但不上榜）
 - [-] v2-3 分數驗證與 rate limiting（2026-12-22 決定不做：課堂專案不需要。伺服器出題、計時、判斷對錯已在 v2-1 完成；沒有 rate limiting）
 - [x] v3-1 CI/CD（2026-12-22 PR #1 合併；main 有 ruleset，必須開 PR 且「測試」通過才能合併）
-- [ ] v3-2 監控（程式完成於 branch `v3-2-monitoring`；待：Preview 觸發測試錯誤、截圖）
-- [ ] v3-3 k6 壓力測試與數據
+- [x] v3-2 監控（2026-12-23 PR #2 合併；Sentry 前後端都收到測試錯誤）
+- [ ] v3-3 k6 壓力測試與數據（程式完成於 branch `v3-3-loadtest`；待：Actions 結果、正式站延遲量測）
 - [ ] 加分選項
