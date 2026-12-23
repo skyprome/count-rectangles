@@ -1370,3 +1370,75 @@ select:disabled { opacity: 0.6; cursor: default; }
   .records-title { text-align: left; }
   .result-time { font-size: 76px; }
 }
+
+/* =================================================================
+   特效（參考 React Bits、Motion Primitives、Aceternity 的效果，用純 CSS 重寫）
+   ================================================================= */
+
+/* 點擊火花：10 條短線往外射 */
+.spark { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 70; }
+
+.spark i {
+  position: absolute;
+  left: -2px;
+  top: -9px;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  transform-origin: 2px 9px;
+  transform: rotate(var(--a)) translateY(-6px) scaleY(1);
+  animation: spark-out 0.5s var(--ease-out) forwards;
+}
+
+@keyframes spark-out {
+  to { transform: rotate(var(--a)) translateY(-34px) scaleY(0); opacity: 0; }
+}
+
+/* 分數彈跳 */
+.pts.bump { animation: bump 0.6s var(--ease-spring); color: var(--jade); }
+
+@keyframes bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.6) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+
+/* 閃光文字：一道光從左掃到右 */
+.result-badge, .final-label {
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.75) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: pop-in 0.4s 0.3s var(--ease-spring) both, shine 2.6s 0.8s linear infinite;
+}
+
+.result-badge { background-color: var(--amber); }
+
+.final-label {
+  padding: 1px 10px;
+  border-radius: var(--r-pill);
+  background-color: var(--amber-soft);
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.95) 50%, transparent 65%);
+}
+
+@keyframes shine {
+  from { background-position: 150% 0; }
+  to { background-position: -150% 0; }
+}
+
+/* 聚光燈卡片：只在有滑鼠的裝置上 */
+@media (hover: hover) and (pointer: fine) {
+  .home-card { position: relative; overflow: hidden; }
+
+  .home-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -200px), rgba(51, 70, 240, 0.07), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .home-card:hover::before { opacity: 1; }
+  .home-card > * { position: relative; }
+}

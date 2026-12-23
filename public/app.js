@@ -91,6 +91,43 @@
     document.body.appendChild(box);
     setTimeout(() => box.remove(), 3800);
   }
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 點擊火花（參考 React Bits 的 Click Spark）：在 (x, y) 噴出一圈短線
+  function spark(x, y, color = '#0e9f6e') {
+    if (reduceMotion()) return;
+    const box = document.createElement('div');
+    box.className = 'spark';
+    box.style.left = `${x}px`;
+    box.style.top = `${y}px`;
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement('i');
+      s.style.setProperty('--a', `${i * 36}deg`);
+      s.style.background = color;
+      box.appendChild(s);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 600);
+  }
+  // 數字跳動（參考 React Bits 的 Count Up）：el 的文字從 0 跑到 ms
+  function countUp(el, ms, dur = 900) {
+    if (!el) return;
+    if (reduceMotion()) { el.textContent = fmtUp(ms); return; }
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      el.textContent = fmtUp(ms * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // 聚光燈卡片（參考 Aceternity 的 Spotlight）：滑鼠位置寫進 CSS 變數，柔光跟著游標
+  function spotlight(el) {
+    el.addEventListener('pointermove', e => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      el.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+  }
   // 排行榜日期：今天、昨天、其他顯示月/日
   function fmtDate(iso) {
     if (!iso) return '';
@@ -253,7 +290,10 @@
       if (hasVoid(rect)) { toast('長方形不能跨過空缺'); return; }
       const i = marks.findIndex(m => same(m, rect));
       if (i >= 0) marks.splice(i, 1); // 再拖一次同一個 = 取消標記
-      else marks.push(rect);
+      else {
+        marks.push(rect);
+        if (hits(sumOf(rect))) spark(e.clientX, e.clientY); // 找到一個符合的：放火花
+      }
       redrawMarks();
     };
     el.addEventListener('pointerup', finish);
@@ -516,7 +556,10 @@
     $('#scores').innerHTML = [...S.players].sort((a, b) => b.score - a.score).map(p => {
       const extra = (r.buzz && r.buzz.playerId === p.id ? '<span class="badge buzz">作答中</span>' : '') +
         (S.phase === 'playing' && out.has(p.id) ? '<span class="badge out">答錯</span>' : '');
-      return `<li class="${p.connected ? '' : 'off'}">${playerRow(p, extra, `<span class="pts">${p.score}</span>`)}</li>`;
+      // 分數彈跳（參考 Motion Primitives 的 Animated Number）：這次有加分的人
+      const before = prev && prev.players && prev.players.find(q => q.id === p.id);
+      const bump = before && p.score > before.score ? ' bump' : '';
+      return `<li class="${p.connected ? '' : 'off'}">${playerRow(p, extra, `<span class="pts${bump}">${p.score}</span>`)}</li>`;
     }).join('');
     $('#log').innerHTML = S.log.slice().reverse().map(l => `<li class="log-${l.type}">${esc(l.text)}</li>`).join('');
 
@@ -820,6 +863,7 @@
     $('#lbSolo').onclick = () => openLeaderboard(n);
     $('#homeSolo').onclick = quitSolo;
     $('#shareSolo').onclick = () => copyText(share, '已複製挑戰連結，傳給朋友就能玩同一組題目');
+    if (ok) countUp($('#controls .result-time'), time);
     tick();
   }
 
@@ -926,5 +970,6 @@
     if (btn) socket.emit('buzz');
   });
 
+  $$('.home-card').forEach(spotlight);
   show('home');
 })();
