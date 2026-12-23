@@ -9,6 +9,8 @@
 // 伺服器本身不保存任何遊戲狀態（無狀態設計），所以 Vercel 開幾台、關幾台都沒關係。
 'use strict';
 
+const monitoring = require('./lib/monitoring'); // 要最先載入，才抓得到後面的錯誤
+const { report } = monitoring;
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
@@ -128,7 +130,7 @@ if (REDIS_URL) {
   const { createAdapter } = require('@socket.io/redis-adapter');
   const pub = new Redis(REDIS_URL, { maxRetriesPerRequest: 3 });
   const sub = pub.duplicate();
-  for (const c of [pub, sub]) c.on('error', e => console.error('[redis]', e.message));
+  for (const c of [pub, sub]) c.on('error', e => report('redis', e));
   io.adapter(createAdapter(pub, sub)); // 跨機器廣播
   store = redisStore(pub);
   redis = pub;
@@ -152,13 +154,15 @@ const json = fn => async (req, res) => {
     res.json(await fn(req, res));
   } catch (e) {
     const status = e.status || 500;
-    if (status === 500) console.error(`[${req.path}]`, e.message);
+    if (status === 500) await report(req.path, e);
     res.status(status).json({ error: status === 500 ? '伺服器錯誤，請再試一次' : e.message });
   }
 };
 
 // 給瀏覽器的設定。這裡的 key 是可以公開的 publishable key，不是 secret key
-app.get('/api/config', json(async () => ({ requireLogin, auth: auth.publicConfig })));
+app.get('/api/config', json(async () => ({ requireLogin, auth: auth.publicConfig, monitoring: monitoring.publicConfig })));
+// 故意出錯，用來確認監控有在運作。正式站不開放，免得有人一直觸發
+if (!monitoring.isProduction) app.get('/api/debug/error', json(async () => { throw new Error('測試：伺服器端的錯誤'); }));
 app.post('/api/solo/start', json(async req => solo.start(req.body || {}, await auth.userFrom(req))));
 app.post('/api/solo/answer', json(req => solo.answer(req.body || {})));
 // /api/leaderboard?n=1、?n=3 或 ?n=5
@@ -376,7 +380,7 @@ function schedule(room) {
   const due = Math.min(room.round.endsAt, room.round.buzz ? room.round.buzz.endsAt : Infinity);
   const t = setTimeout(() => {
     reminders.delete(room.code);
-    act(room.code, null).catch(e => console.error('[reminder]', e.message));
+    act(room.code, null).catch(e => report('reminder', e));
   }, Math.max(0, due - Date.now()) + 50);
   if (t.unref) t.unref();
   reminders.set(room.code, t);
@@ -391,7 +395,7 @@ io.on('connection', socket => {
     try {
       await handler(...args);
     } catch (e) {
-      console.error(`[${ev}]`, e.message);
+      report(`socket:${ev}`, e);
       fail('伺服器忙碌中，請再試一次');
     }
   });
@@ -515,7 +519,7 @@ io.on('connection', socket => {
   });
 
   on('leave', () => leave(true));
-  socket.on('disconnect', () => leave(false).catch(e => console.error('[disconnect]', e.message)));
+  socket.on('disconnect', () => leave(false).catch(e => report('socket:disconnect', e)));
 
   async function leave(explicit) {
     if (!ctx.code) return;

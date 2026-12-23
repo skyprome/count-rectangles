@@ -52,7 +52,7 @@
 - [x] v2-1 排行榜 API + 資料庫（2026-12-22 確認上線；Supabase Postgres，3 題／5 題分榜）
 - [x] v2-2 登入（2026-12-22 於 Preview 驗證通過並合併；Supabase Auth + Google，訪客可玩但不上榜）
 - [-] v2-3 分數驗證與 rate limiting（2026-12-22 決定不做：課堂專案不需要。伺服器出題、計時、判斷對錯已在 v2-1 完成；沒有 rate limiting）
-- [ ] v3-1 CI/CD（程式完成於 branch `v3-1-cicd`；待：啟用 Actions、開 PR 驗證）
-- [ ] v3-2 監控
+- [x] v3-1 CI/CD（2026-12-22 PR #1 合併；main 有 ruleset，必須開 PR 且「測試」通過才能合併）
+- [ ] v3-2 監控（程式完成於 branch `v3-2-monitoring`；待：Preview 觸發測試錯誤、截圖）
 - [ ] v3-3 k6 壓力測試與數據
 - [ ] 加分選項

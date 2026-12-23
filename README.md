@@ -76,6 +76,13 @@ Vercel 是 Serverless：人多時會自動開好幾台機器，玩家可能被�
 - **CI**：開 PR 或推到 `main` 時，GitHub Actions（`.github/workflows/ci.yml`）會開一台新機器和一個 Redis 容器，跑全部測試。
 - **CD**：Vercel 替每個 PR 產生 Preview 網址；合併進 `main` 後自動更新正式站。
 
+## 監控
+
+- **Sentry**（錯誤）：伺服器用 `lib/monitoring.js`，瀏覽器用 `public/monitor.js`。設定 `SENTRY_DSN` 才會啟用。
+- **Vercel Analytics**（流量）：部署在 Vercel 上才會載入。
+- 送出前會拿掉登入 token、cookie、玩家送出的內容和網址參數。
+- 確認監控有在運作（正式站不開放）：伺服器端開 `/api/debug/error`，瀏覽器端開 `/?debug=error`。
+
 ## 檔案
 
 | 檔案 | 用途 |
