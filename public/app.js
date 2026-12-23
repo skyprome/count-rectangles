@@ -26,6 +26,29 @@
   }
   function show(id) {
     for (const s of ['home', 'lobby', 'game']) $('#' + s).classList.toggle('hidden', s !== id);
+    if (id === 'home') loadLive();
+  }
+
+  // ---------- 首頁即時資訊：現在幾個房間、各題數最快紀錄 ----------
+  let liveAt = 0;
+  async function loadLive() {
+    if (Date.now() - liveAt < 15000) return; // 15 秒內不重複抓
+    liveAt = Date.now();
+    const [stats, ...boards] = await Promise.all([
+      fetch('/api/stats').then(r => (r.ok ? r.json() : null)).catch(() => null),
+      ...[1, 3, 5].map(n => fetch(`/api/leaderboard?n=${n}`).then(r => (r.ok ? r.json() : null)).catch(() => null)),
+    ]);
+    const rooms = stats && typeof stats.rooms === 'number' ? stats.rooms : 0;
+    $('#liveRooms').classList.toggle('hidden', !rooms);
+    $('#liveRooms').innerHTML = rooms ? `<i class="live-dot"></i>現在有 <b>${rooms}</b> 個房間在玩` : '';
+    const recs = [1, 3, 5].map((n, i) => {
+      const e = boards[i] && boards[i].entries && boards[i].entries[0];
+      return e ? `<button class="record" data-n="${n}"><span>${n} 題</span><b>${fmtUp(e.timeMs)}</b><em>${esc(e.name)}</em></button>` : '';
+    }).join('');
+    $('#liveRecords').innerHTML = recs;
+    $('#liveInfo').classList.toggle('hidden', !rooms && !recs);
+    $('#liveInfo .records').classList.toggle('hidden', !recs);
+    $$('#liveRecords .record').forEach(b => (b.onclick = () => openLeaderboard(+b.dataset.n)));
   }
   const myName = () => {
     const n = $('#nameInput').value.trim();
@@ -48,6 +71,74 @@
     const f = $('#feedback');
     f.textContent = text;
     f.className = 'feedback ' + cls;
+  }
+  // 彩帶：破紀錄、上排行榜前三名、多人獲勝時放（使用者設定「減少動態效果」就不放）
+  function confetti() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const colors = ['#3346f0', '#0e9f6e', '#f5a524', '#e5484d', '#101a33'];
+    for (let i = 0; i < 70; i++) {
+      const p = document.createElement('i');
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = `${Math.random() * 0.5}s`;
+      p.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
+      p.style.setProperty('--x', `${(Math.random() - 0.5) * 220}px`);
+      p.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+      box.appendChild(p);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 3800);
+  }
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 點擊火花（參考 React Bits 的 Click Spark）：在 (x, y) 噴出一圈短線
+  function spark(x, y, color = '#0e9f6e') {
+    if (reduceMotion()) return;
+    const box = document.createElement('div');
+    box.className = 'spark';
+    box.style.left = `${x}px`;
+    box.style.top = `${y}px`;
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement('i');
+      s.style.setProperty('--a', `${i * 36}deg`);
+      s.style.background = color;
+      box.appendChild(s);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 600);
+  }
+  // 數字跳動（參考 React Bits 的 Count Up）：el 的文字從 0 跑到 ms
+  function countUp(el, ms, dur = 900) {
+    if (!el) return;
+    if (reduceMotion()) { el.textContent = fmtUp(ms); return; }
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      el.textContent = fmtUp(ms * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // 聚光燈卡片（參考 Aceternity 的 Spotlight）：滑鼠位置寫進 CSS 變數，柔光跟著游標
+  function spotlight(el) {
+    el.addEventListener('pointermove', e => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      el.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+  }
+  // 排行榜日期：今天、昨天、其他顯示月/日
+  function fmtDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso), now = new Date();
+    const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(now) - day(d)) / 86400000);
+    return diff === 0 ? '今天' : diff === 1 ? '昨天' : `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  async function copyText(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); toast(okMsg); }
+    catch (_) { prompt('複製這段文字：', text); }
   }
 
   // ---------- 音效 ----------
@@ -199,7 +290,10 @@
       if (hasVoid(rect)) { toast('長方形不能跨過空缺'); return; }
       const i = marks.findIndex(m => same(m, rect));
       if (i >= 0) marks.splice(i, 1); // 再拖一次同一個 = 取消標記
-      else marks.push(rect);
+      else {
+        marks.push(rect);
+        if (hits(sumOf(rect))) spark(e.clientX, e.clientY); // 找到一個符合的：放火花
+      }
       redrawMarks();
     };
     el.addEventListener('pointerup', finish);
@@ -462,7 +556,10 @@
     $('#scores').innerHTML = [...S.players].sort((a, b) => b.score - a.score).map(p => {
       const extra = (r.buzz && r.buzz.playerId === p.id ? '<span class="badge buzz">作答中</span>' : '') +
         (S.phase === 'playing' && out.has(p.id) ? '<span class="badge out">答錯</span>' : '');
-      return `<li class="${p.connected ? '' : 'off'}">${playerRow(p, extra, `<span class="pts">${p.score}</span>`)}</li>`;
+      // 分數彈跳（參考 Motion Primitives 的 Animated Number）：這次有加分的人
+      const before = prev && prev.players && prev.players.find(q => q.id === p.id);
+      const bump = before && p.score > before.score ? ' bump' : '';
+      return `<li class="${p.connected ? '' : 'off'}">${playerRow(p, extra, `<span class="pts${bump}">${p.score}</span>`)}</li>`;
     }).join('');
     $('#log').innerHTML = S.log.slice().reverse().map(l => `<li class="log-${l.type}">${esc(l.text)}</li>`).join('');
 
@@ -504,11 +601,11 @@
       c.innerHTML = '<button id="buzzBtn" class="buzz">搶答</button><div class="muted small center">想好答案就按，或按空白鍵</div>';
       $('#buzzBtn').onclick = () => socket.emit('buzz');
     } else if (m === 'out') {
-      c.innerHTML = '<div class="status">這題你答錯了<span class="sub">等其他人作答</span></div>';
+      c.innerHTML = '<div class="status bad">這題你答錯了<span class="sub">等其他人作答</span></div>';
     } else if (m === 'mine') {
-      c.innerHTML = '<div class="status">輪到你作答！<span class="sub">10 秒內輸入答案</span></div>';
+      c.innerHTML = '<div class="status buzz-active">輪到你作答！<span class="sub">10 秒內輸入答案</span></div>';
     } else if (m === 'other') {
-      c.innerHTML = `<div class="status">🔔 ${esc(buzzer ? buzzer.name : '有人')} 作答中⋯</div>`;
+      c.innerHTML = `<div class="status buzz-active">🔔 ${esc(buzzer ? buzzer.name : '有人')} 作答中⋯</div>`;
     } else if (m === 'reveal') {
       c.innerHTML = (winner
         ? `<div class="status good">${esc(winner.name)} 答對了！<span class="sub">答案是 ${r.answer} 個</span></div>`
@@ -516,10 +613,31 @@
         (isHost() ? '<button id="nextBtn" class="btn primary big">下一題</button>' : '<div class="muted small center">看看解答，等房主出下一題</div>');
       if (isHost()) $('#nextBtn').onclick = () => socket.emit('next');
     } else if (m === 'over') {
-      c.innerHTML = `<div class="status win">🏆 ${esc(winner ? winner.name : '')} 獲勝！<span class="sub">最後一題答案是 ${r.answer} 個</span></div>` +
+      c.innerHTML = finalHTML(winner, r.answer) +
         (isHost() ? '<button id="againBtn" class="btn primary big">再玩一次</button>' : '<div class="muted small center">等房主決定要不要再玩</div>');
       if (isHost()) $('#againBtn').onclick = () => socket.emit('backToLobby');
+      confetti();
     }
+  }
+
+  // 多人遊戲結束：前三名頒獎台＋其他人的最終排名
+  function finalHTML(winner, answer) {
+    const ranked = [...S.players].sort((a, b) => b.score - a.score);
+    const top = ranked.slice(0, 3);
+    const order = [1, 0, 2].filter(i => top[i]); // 台子排成 2、1、3
+    const step = (p, i) => `<div class="podium-step p${i + 1}${p.id === pid ? ' me' : ''}">
+        <span class="podium-avatar" style="background:${p.color}">${esc(p.name.slice(0, 1))}</span>
+        <b class="podium-name">${esc(p.name)}</b>
+        <span class="podium-score">${p.score} 分</span>
+        <span class="podium-block">${i + 1}</span>
+      </div>`;
+    const rest = ranked.slice(3).map((p, i) =>
+      `<li class="${p.id === pid ? 'me' : ''}"><span class="rank-no">${i + 4}</span><span class="dot" style="background:${p.color}"></span><span class="name">${esc(p.name)}</span><span class="pts">${p.score}</span></li>`).join('');
+    return `<div class="final-card">
+      <div class="final-head"><span class="final-label">冠軍</span><b>${esc(winner ? winner.name : ranked[0].name)}</b><span class="final-sub">最後一題答案是 ${answer} 個</span></div>
+      <div class="podium">${order.map(i => step(top[i], i)).join('')}</div>
+      ${rest ? `<ol class="final-rest">${rest}</ol>` : ''}
+    </div>`;
   }
 
   // =================================================================
@@ -540,8 +658,13 @@
   // ---------- 登入（auth.js） ----------
   function renderAuth() {
     $('#authRow').classList.toggle('hidden', !Auth.available);
-    $('#authText').textContent = Auth.user ? `已登入：${Auth.user.name || 'Google 帳號'}` : '登入後，單人成績才會上排行榜';
-    $('#authBtn').textContent = Auth.user ? '登出' : '用 Google 登入';
+    $('#authRow').classList.toggle('signed-in', !!Auth.user);
+    const uname = Auth.user ? Auth.user.name || 'Google 帳號' : '';
+    $('#authAvatar').textContent = Auth.user ? uname.slice(0, 1) : 'G';
+    $('#authText').textContent = Auth.user ? uname : '用 Google 登入';
+    $('#authSub').textContent = Auth.user ? '已登入，單人成績會上排行榜' : '登入後，單人成績才會上排行榜';
+    $('#authBtn').textContent = Auth.user ? '登出' : '登入';
+    $('#authBtn').classList.toggle('primary', !Auth.user);
     // 第一次登入、還沒取名字的人，先幫忙帶入 Google 名字（可以自己改）
     if (Auth.user && !$('#nameInput').value) $('#nameInput').value = Auth.user.name.slice(0, 12);
     if (Auth.error) { toast(Auth.error); Auth.error = ''; }
@@ -616,7 +739,9 @@
   function soloRound() {
     const p = solo.puzzle;
     solo.wrong = 0;
-    $('#gameLeft').innerHTML = `第 ${solo.idx + 1} / ${solo.n} 題 <span class="ranked-tag">${!solo.ranked ? '練習' : solo.counted ? '排行賽' : '訪客（不計排行）'}</span>`;
+    // 進度點：做完的、現在這題、還沒做的
+    const dots = Array.from({ length: solo.n }, (_, i) => `<i class="${i < solo.idx ? 'done' : i === solo.idx ? 'now' : ''}"></i>`).join('');
+    $('#gameLeft').innerHTML = `<span class="progress" aria-hidden="true">${dots}</span>第 ${solo.idx + 1} / ${solo.n} 題 <span class="ranked-tag">${!solo.ranked ? '練習' : solo.counted ? '排行賽' : '訪客（不計排行）'}</span>`;
     $('#targetText').innerHTML = targetHTML(p.label);
     $('#typeTag').textContent = p.typeLabel;
     Board.draw(p.labels, p.cells, { scale: p.scale, target: p.target, op: p.op });
@@ -700,23 +825,45 @@
       if (isBest) localStorage.setItem(bestKey, String(time));
       const rankLine = !solo.ranked ? '練習模式，不計排行'
         : res.guest ? (Auth.available ? '訪客成績不計排行，回首頁用 Google 登入後就能上榜' : '這個網站還沒有開放登入，成績不計排行')
-        : res.rank ? `🏆 排行榜第 <b>${res.rank}</b> 名` : esc(res.rankError || '');
-      html = `<div class="status win">🎉 完成 ${solo.n} 題！<span class="sub">用時 ${fmtUp(time)}${isBest ? '　新紀錄！' : `　最佳紀錄 ${fmtUp(best)}`}<br>${rankLine}<br>種子碼 <b>${esc(solo.seed)}</b>（把 ${esc(share)} 傳給朋友，就能挑戰同一組題目）</span></div>`;
+        : res.rank ? '' : esc(res.rankError || '');
+      const wrongs = Math.round(solo.penalty / PENALTY);
+      const rankStat = solo.ranked && !res.guest && res.rank
+        ? `<div class="stat${res.rank <= 3 ? ' gold' : ''}"><b>第 ${res.rank} 名</b><span>${solo.n} 題排行榜</span></div>`
+        : `<div class="stat"><b>${solo.ranked ? '不計排行' : '練習'}</b><span>${solo.ranked ? '訪客成績' : '用種子碼重玩'}</span></div>`;
+      html = `<div class="result-card">
+        <div class="result-head"><span>完成 ${solo.n} 題</span>${isBest ? '<em class="result-badge">新紀錄</em>' : ''}</div>
+        <div class="result-time">${fmtUp(time)}</div>
+        <div class="result-stats">
+          ${rankStat}
+          <div class="stat"><b>${wrongs} 次</b><span>答錯${wrongs ? `（+${wrongs * 30} 秒）` : ''}</span></div>
+          <div class="stat"><b>${fmtUp(isBest ? time : best)}</b><span>${isBest ? '新的最佳紀錄' : '你的最佳紀錄'}</span></div>
+        </div>
+        ${rankLine ? `<p class="result-note">${rankLine}</p>` : ''}
+        <div class="result-share"><span>種子碼 <b>${esc(solo.seed)}</b></span><button id="shareSolo" class="btn small">複製挑戰連結</button></div>
+      </div>`;
+      $$('#gameLeft .progress i').forEach(d => (d.className = 'done'));
+      if (isBest || (res.rank && res.rank <= 3)) confetti();
     } else {
       Board.setEnabled(false);
       $('#side').classList.remove('hidden');
       $('.game-layout').classList.remove('solo');
       showReveal(res.rects, res.answer, solo.puzzle);
-      html = `<div class="status">同一題答錯 3 次，挑戰失敗<span class="sub">這題答案是 ${res.answer} 個，右邊可以看解答<br>種子碼 ${esc(solo.seed)}</span></div>`;
+      html = `<div class="result-card fail">
+        <div class="result-head"><span>挑戰失敗</span></div>
+        <p class="result-fail-text">同一題答錯 3 次。這題答案是 <b>${res.answer} 個</b>，旁邊可以看解答。</p>
+        <div class="result-share"><span>種子碼 <b>${esc(solo.seed)}</b></span><button id="shareSolo" class="btn small">複製挑戰連結</button></div>
+      </div>`;
       setFeedback('');
     }
-    html += '<div class="row-gap"><button id="againSolo" class="btn primary big" style="flex:1">新題目</button><button id="sameSolo" class="btn big">同一組再玩</button><button id="lbSolo" class="btn big">排行榜</button><button id="homeSolo" class="btn big">回首頁</button></div>';
+    html += '<div class="solo-actions"><button id="againSolo" class="btn primary big solo-main">新題目</button><button id="sameSolo" class="btn">同一組再玩</button><button id="lbSolo" class="btn">排行榜</button><button id="homeSolo" class="btn ghost">回首頁</button></div>';
     $('#controls').innerHTML = html;
     const seed = solo.seed, n = solo.n;
     $('#againSolo').onclick = () => startSolo(undefined, n);
     $('#sameSolo').onclick = () => startSolo(seed, n);
     $('#lbSolo').onclick = () => openLeaderboard(n);
     $('#homeSolo').onclick = quitSolo;
+    $('#shareSolo').onclick = () => copyText(share, '已複製挑戰連結，傳給朋友就能玩同一組題目');
+    if (ok) countUp($('#controls .result-time'), time);
     tick();
   }
 
@@ -747,14 +894,32 @@
     $$('.lb-tabs [data-n]').forEach(b => b.classList.toggle('on', +b.dataset.n === want));
     const body = $('#lbBody');
     body.textContent = '載入中⋯';
+    // 這台裝置的最佳紀錄（單人結束時存在 localStorage）
+    const myBest = +(localStorage.getItem(`cr_solo_best_${want}`) || (want === 5 && localStorage.getItem('cr_solo_best'))) || 0;
+    $('#lbMine').classList.toggle('hidden', !myBest);
+    $('#lbMine').innerHTML = myBest ? `<span>你的最佳紀錄</span><b>${fmtUp(myBest)}</b>` : '';
     try {
       const { entries } = await api(`/api/leaderboard?n=${want}`);
       if (want !== lbN) return; // 等待時已經切到另一個榜
-      if (!entries.length) { body.textContent = '還沒有人上榜，成為第一個吧！'; return; }
+      if (!entries.length) { body.innerHTML = '<p class="lb-empty">還沒有人上榜，成為第一個吧！</p>'; return; }
       const mine = solo && solo.n === want && solo.finalMs;
-      body.innerHTML = `<table class="lb-table"><thead><tr><th>#</th><th>名字</th><th class="num">時間</th><th class="num">答錯</th></tr></thead><tbody>${
-        entries.map((e, i) => `<tr class="${e.timeMs === mine ? 'me' : ''}"><td>${i + 1}</td><td>${esc(e.name)}</td><td class="num">${fmtUp(e.timeMs)}</td><td class="num">${e.wrong}</td></tr>`).join('')
-      }</tbody></table>`;
+      const isMe = e => e.timeMs === mine;
+      const top = entries.slice(0, 3);
+      const order = [1, 0, 2].filter(i => top[i]); // 台子排成 2、1、3
+      const podium = `<div class="podium lb-podium">${order.map(i => {
+        const e = top[i];
+        return `<div class="podium-step p${i + 1}${isMe(e) ? ' me' : ''}">
+          <span class="podium-avatar">${esc(e.name.slice(0, 1))}</span>
+          <b class="podium-name">${esc(e.name)}</b>
+          <span class="podium-score">${fmtUp(e.timeMs)}</span>
+          <span class="podium-date">${fmtDate(e.createdAt)}</span>
+          <span class="podium-block">${i + 1}</span>
+        </div>`;
+      }).join('')}</div>`;
+      const rest = entries.slice(3);
+      body.innerHTML = podium + (rest.length ? `<table class="lb-table"><thead><tr><th>#</th><th>名字</th><th class="num">時間</th><th class="num">答錯</th><th class="num">日期</th></tr></thead><tbody>${
+        rest.map((e, i) => `<tr class="${isMe(e) ? 'me' : ''}"><td>${i + 4}</td><td>${esc(e.name)}</td><td class="num">${fmtUp(e.timeMs)}</td><td class="num">${e.wrong}</td><td class="num date">${fmtDate(e.createdAt)}</td></tr>`).join('')
+      }</tbody></table>` : '');
     } catch (e) {
       body.textContent = `讀不到排行榜：${e.message}`;
     }
@@ -805,5 +970,6 @@
     if (btn) socket.emit('buzz');
   });
 
+  $$('.home-card').forEach(spotlight);
   show('home');
 })();
