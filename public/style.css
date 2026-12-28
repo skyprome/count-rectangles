@@ -277,7 +277,12 @@ h2 {
 .btn.big { min-height: 56px; font-size: 17px; width: 100%; border-radius: 16px; }
 
 /* ---------- 輸入框 ---------- */
+/* iOS Safari 可能替表單控制項加上較大的最小寬度，把整張卡片的欄位撐寬。
+   min-width 的優先權高於 width 和 max-width，所以這裡用 !important 確保一定縮得下去 */
 input, select {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  max-width: 100%;
   min-height: 48px;
   border-radius: var(--r-key);
   border: 1px solid var(--line-strong);
@@ -308,7 +313,10 @@ select {
 
 select:disabled { opacity: 0.6; cursor: default; }
 
-.field { display: grid; gap: 6px; }
+/* 單欄 grid 都明確寫 minmax(0, 1fr)：預設欄寬的下限是內容的最小寬度，
+   只要一個子元素縮不下去，整欄（所有列）就會一起超出卡片 */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.field input, .join-row input, .settings select { width: 100%; }
 .field > span { font-size: 13px; font-weight: 700; color: var(--ink-2); }
 
 /* ---------- 首頁 ---------- */
@@ -431,15 +439,15 @@ select:disabled { opacity: 0.6; cursor: default; }
 .demo figcaption { font-size: 13px; color: var(--muted); text-align: center; }
 .demo figcaption b { color: var(--jade-deep); }
 
-.home-card { padding: 22px; display: grid; gap: 20px; }
+.home-card { padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 
-.home-group { display: grid; gap: 10px; }
+.home-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .home-group + .home-group { padding-top: 20px; border-top: 1px solid var(--line); }
 
 .group-title { margin: 0; font-size: 13px; color: var(--muted); font-weight: 700; }
 
 .join-row, .solo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
-.join-row input { min-width: 0; font-family: var(--font-num); font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+.join-row input { font-family: var(--font-num); font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
 .join-row input::placeholder { font-family: var(--font-text); letter-spacing: 0.02em; font-weight: 400; text-transform: none; }
 .solo-row select { width: 92px; }
 
@@ -468,6 +476,7 @@ select:disabled { opacity: 0.6; cursor: default; }
 
 .lobby-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   justify-items: center;
   text-align: center;
@@ -600,6 +609,7 @@ select:disabled { opacity: 0.6; cursor: default; }
 .board-card {
   padding: 18px 16px 14px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 10px;
   min-width: 0;
@@ -792,6 +802,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 .status {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   justify-items: center;
   text-align: center;
@@ -820,7 +831,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 .status.win .sub { color: rgba(255, 255, 255, 0.72); }
 .status.win .sub b { color: #fff; }
 
-.solo-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.solo-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .solo-actions .solo-main { grid-column: 1 / -1; }
 .solo-actions .btn:not(.solo-main) { min-height: 44px; padding: 0 8px; font-size: 14px; }
 
@@ -881,6 +892,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
   border-radius: 28px 28px 0 0;
   padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   animation: sheet-up 0.32s var(--ease-out);
 }
@@ -924,7 +936,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 .pad-display.placeholder { font-family: var(--font-text); font-size: 17px; font-weight: 500; color: var(--faint); }
 
-.keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.keypad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 
 .keypad button {
   height: 58px;
@@ -952,7 +964,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 .example {
   margin-top: 18px;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   padding: 16px;
@@ -968,7 +980,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 .lb-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
@@ -1044,7 +1056,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
   .home {
     max-width: 960px;
-    grid-template-columns: 1.1fr 1fr;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     align-items: center;
     gap: 56px;
   }
@@ -1058,8 +1070,8 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
   .home-card { padding: 28px; }
 
   .lobby-card { padding: 30px; }
-  .lobby-head { grid-template-columns: 1fr auto; text-align: left; justify-items: start; align-items: end; }
-  .settings { grid-template-columns: repeat(3, 1fr); }
+  .lobby-head { grid-template-columns: minmax(0, 1fr) auto; text-align: left; justify-items: start; align-items: end; }
+  .settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
   .game-top { grid-template-columns: 1fr auto 1fr; grid-template-areas: 'left clock right'; margin-bottom: 18px; }
   .clock { font-size: 30px; padding: 10px 22px; }
@@ -1127,7 +1139,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 /* 登入卡 */
 .auth-row { padding: 10px 10px 10px 10px; gap: 12px; justify-content: flex-start; background: var(--paper); color: var(--ink); }
-.auth-row .btn { margin-left: auto; }
+.auth-row .btn { margin-left: auto; flex: none; } /* 空間不夠時縮文字，不縮按鈕 */
 .auth-row.signed-in { background: var(--jade-soft); }
 
 .avatar {
@@ -1146,13 +1158,13 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 .auth-row.signed-in .avatar { background: linear-gradient(160deg, #19b383, var(--jade-deep)); }
 
-.auth-info { display: grid; min-width: 0; line-height: 1.35; }
+.auth-info { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; line-height: 1.35; }
 .auth-info b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-info .small { color: var(--muted); }
 .auth-row.signed-in .auth-info .small { color: var(--jade-deep); }
 
 /* 首頁即時資訊 */
-.live-info { margin-top: 22px; display: grid; gap: 12px; justify-items: center; }
+.live-info { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; }
 
 .live-rooms {
   margin: 0;
@@ -1180,12 +1192,13 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 @keyframes live { 70% { box-shadow: 0 0 0 8px rgba(14, 159, 110, 0); } 100% { box-shadow: 0 0 0 0 rgba(14, 159, 110, 0); } }
 
-.records { display: grid; gap: 8px; width: 100%; max-width: 380px; }
+.records { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 380px; }
 .records-title { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
 .records-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
 
 .record {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 1px;
   padding: 10px 6px;
@@ -1211,6 +1224,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 /* 單人結算卡 */
 .result-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 22px 20px 18px;
   border-radius: 24px;
@@ -1242,7 +1256,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
   letter-spacing: -0.01em;
 }
 
-.result-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.result-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
 .stat {
   display: grid;
@@ -1261,6 +1275,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 
 .result-share {
   display: flex;
+  flex-wrap: wrap; /* 手機橫放時作答欄很窄，按鈕換到下一行 */
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1289,7 +1304,7 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
   padding-top: 6px;
 }
 
-.podium-step { display: grid; justify-items: center; gap: 3px; min-width: 0; animation: rise-in 0.5s var(--ease-out); }
+.podium-step { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 3px; min-width: 0; animation: rise-in 0.5s var(--ease-out); }
 .podium-step.p1 { animation-duration: 0.8s; }
 
 .podium-avatar {
