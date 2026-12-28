@@ -4,10 +4,20 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>數長方形</title>
+  <meta name="theme-color" content="#f3f5f9" />
+  <!-- 主題：在畫面出現前就決定亮暗，避免閃爍（按鈕和即時切換在 app.js） -->
+  <script>
+    (() => {
+      let t = null;
+      try { t = localStorage.getItem('theme'); } catch (_) { /* 沒有 localStorage 就跟隨系統 */ }
+      const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      if (dark) document.querySelector('meta[name="theme-color"]').content = '#272d38';
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" />
-  <meta name="theme-color" content="#f3f5f9" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -15,6 +25,7 @@
     <div class="topbar-inner">
       <a class="brand" href="/">數長方形</a>
       <div class="top-actions">
+        <button id="themeBtn" class="icon-btn" title="切換主題" aria-label="切換主題"></button>
         <button id="soundBtn" class="icon-btn" title="音效" aria-label="切換音效">🔊</button>
         <button id="rulesBtn" class="icon-btn" title="遊戲規則" aria-label="遊戲規則">？</button>
       </div>
