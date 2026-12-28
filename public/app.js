@@ -97,8 +97,8 @@
     if (reduceMotion()) return;
     const box = document.createElement('div');
     box.className = 'spark';
-    box.style.left = `${x}px`;
-    box.style.top = `${y}px`;
+    box.style.setProperty('--x', `${x}px`);
+    box.style.setProperty('--y', `${y}px`);
     for (let i = 0; i < 10; i++) {
       const s = document.createElement('i');
       s.style.setProperty('--a', `${i * 36}deg`);
