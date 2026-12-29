@@ -1161,6 +1161,11 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
 .auth-info { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; line-height: 1.35; }
 .auth-info b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-info .small { color: var(--muted); }
+
+/* 說明文字只在標點後或 app.js 標出的換行點斷行，不會把「行榜」兩個字單獨擠到下一行；
+   overflow-wrap 是保險：真的放不下時才任意斷行，不會撐寬卡片 */
+#authSub { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+@media (max-width: 374px) { #authSub { font-size: 12px; } }
 .auth-row.signed-in .auth-info .small { color: var(--jade-deep); }
 
 /* 首頁即時資訊 */
@@ -1415,6 +1420,39 @@ button.buzz:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(255, 2
   .demo-board span { font-size: 22px; }
   .records-title { text-align: left; }
   .result-time { font-size: 76px; }
+}
+
+/* 桌機結算：盤面在左、結算卡和按鈕在右，一屏內就看得到按鈕。
+   只在出現結算卡（單人完成／失敗、多人頒獎台）時生效，作答中的版面不變；
+   min-height 排除手機橫放，那裡有自己的版面 */
+@media (min-width: 960px) and (min-height: 521px) {
+  .game-layout.solo:has(.result-card) { max-width: 960px; }
+
+  .stage:has(.result-card, .final-card) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+
+  /* 盤面卡片變窄，改回上下排列 */
+  .stage:has(.result-card, .final-card) .board-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'target' 'board' 'sel' 'mark';
+    grid-template-rows: none;
+    padding: 18px 18px 14px;
+  }
+
+  /* 盤面大小要扣掉托盤自己的 20px 內距，才不會超出變窄的卡片 */
+  .stage:has(.result-card, .final-card) .board { --size: max(260px, min(420px, calc(100cqi - 24px), calc(100dvh - 330px))); }
+
+  .stage:has(.result-card, .final-card) .target { flex-direction: row; align-items: center; justify-self: center; }
+  .stage:has(.result-card, .final-card) .target-text { font-size: 44px; }
+  .stage:has(.result-card, .final-card) .mark-row { flex-direction: row; align-items: center; }
+
+  .result-fail-text { text-wrap: balance; }
+
+  /* 人多時第 4 名以後在卡片裡捲動，「再玩一次」才不會被擠出畫面 */
+  .final-rest { max-height: max(88px, calc(100dvh - 620px)); overflow-y: auto; }
 }
 
 /* =================================================================

@@ -9,7 +9,9 @@
   // 每個分頁一個玩家身分（重新整理會回到原本房間）
   const pid = sessionStorage.getItem('cr_pid') || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
   sessionStorage.setItem('cr_pid', pid);
-  $('#nameInput').value = localStorage.getItem('cr_name') || '';
+  // 名字：優先用這個分頁自己的，沒有才用這台裝置上次的名字（多開分頁時不會互相覆蓋）
+  const savedName = () => sessionStorage.getItem('cr_name') || localStorage.getItem('cr_name') || '';
+  $('#nameInput').value = savedName();
   const urlRoom = new URLSearchParams(location.search).get('room');
   if (urlRoom) $('#codeInput').value = urlRoom.toUpperCase();
 
@@ -26,33 +28,55 @@
   }
   function show(id) {
     for (const s of ['home', 'lobby', 'game']) $('#' + s).classList.toggle('hidden', s !== id);
-    if (id === 'home') loadLive();
+    if (id === 'home') loadRecords();
+    scheduleRooms(0); // 不在首頁時，pollRooms 會自己停下來
   }
 
   // ---------- 首頁即時資訊：現在幾個房間、各題數最快紀錄 ----------
-  let liveAt = 0;
-  async function loadLive() {
-    if (Date.now() - liveAt < 15000) return; // 15 秒內不重複抓
-    liveAt = Date.now();
-    const [stats, ...boards] = await Promise.all([
-      fetch('/api/stats').then(r => (r.ok ? r.json() : null)).catch(() => null),
-      ...[1, 3, 5].map(n => fetch(`/api/leaderboard?n=${n}`).then(r => (r.ok ? r.json() : null)).catch(() => null)),
-    ]);
-    const rooms = stats && typeof stats.rooms === 'number' ? stats.rooms : 0;
-    $('#liveRooms').classList.toggle('hidden', !rooms);
-    $('#liveRooms').innerHTML = rooms ? `<i class="live-dot"></i>現在有 <b>${rooms}</b> 個房間在玩` : '';
+  const syncLive = () => $('#liveInfo').classList.toggle('hidden',
+    $('#liveRooms').classList.contains('hidden') && $('#liveInfo .records').classList.contains('hidden'));
+
+  // 房間數：停在首頁時每 20 秒更新；離開首頁或分頁在背景時暫停
+  const ROOMS_POLL_MS = 20000;
+  let roomsTimer = null;
+  function scheduleRooms(ms) {
+    clearTimeout(roomsTimer);
+    roomsTimer = setTimeout(pollRooms, ms);
+  }
+  const roomsPaused = () => document.hidden || $('#home').classList.contains('hidden');
+  async function pollRooms() {
+    if (roomsPaused()) return;
+    const stats = await fetch('/api/stats', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (stats && typeof stats.rooms === 'number') { // 讀取失敗時保留上一次的數字
+      $('#liveRooms').classList.toggle('hidden', !stats.rooms);
+      $('#liveRooms').innerHTML = stats.rooms ? `<i class="live-dot"></i>現在有 <b>${stats.rooms}</b> 個房間在玩` : '';
+      syncLive();
+    }
+    if (!roomsPaused()) scheduleRooms(ROOMS_POLL_MS);
+  }
+  document.addEventListener('visibilitychange', () => scheduleRooms(0)); // 回到前景立即更新
+
+  let recordsAt = 0;
+  async function loadRecords() {
+    if (Date.now() - recordsAt < 15000) return; // 15 秒內不重複抓
+    recordsAt = Date.now();
+    const boards = await Promise.all(
+      [1, 3, 5].map(n => fetch(`/api/leaderboard?n=${n}`).then(r => (r.ok ? r.json() : null)).catch(() => null)));
     const recs = [1, 3, 5].map((n, i) => {
       const e = boards[i] && boards[i].entries && boards[i].entries[0];
       return e ? `<button class="record" data-n="${n}"><span>${n} 題</span><b>${fmtUp(e.timeMs)}</b><em>${esc(e.name)}</em></button>` : '';
     }).join('');
     $('#liveRecords').innerHTML = recs;
-    $('#liveInfo').classList.toggle('hidden', !rooms && !recs);
     $('#liveInfo .records').classList.toggle('hidden', !recs);
+    syncLive();
     $$('#liveRecords .record').forEach(b => (b.onclick = () => openLeaderboard(+b.dataset.n)));
   }
   const myName = () => {
     const n = $('#nameInput').value.trim();
-    if (n) localStorage.setItem('cr_name', n);
+    if (n) {
+      sessionStorage.setItem('cr_name', n);
+      localStorage.setItem('cr_name', n); // 新分頁的預設值
+    }
     return n;
   };
   const fmtDown = ms => {
@@ -418,7 +442,7 @@
       const room = sessionStorage.getItem('cr_room');
       if (room) {
         pendingAutoJoin = true;
-        socket.emit('join', { code: room, name: localStorage.getItem('cr_name') || '', playerId: pid });
+        socket.emit('join', { code: room, name: savedName(), playerId: pid });
       }
     });
     socket.on('disconnect', () => { if (mode === 'multi') $('#connBanner').classList.remove('hidden'); });
@@ -482,6 +506,7 @@
     Pad.close();
     history.replaceState(null, '', '/');
     show('home');
+    scheduleRooms(600); // 等伺服器處理完離開再查，才不會把剛離開的房間算進去
   }
   $('#copyLinkBtn').onclick = async () => {
     const link = `${location.origin}/?room=${S.code}`;
@@ -662,7 +687,8 @@
     const uname = Auth.user ? Auth.user.name || 'Google 帳號' : '';
     $('#authAvatar').textContent = Auth.user ? uname.slice(0, 1) : 'G';
     $('#authText').textContent = Auth.user ? uname : '用 Google 登入';
-    $('#authSub').textContent = Auth.user ? '已登入，單人成績會上排行榜' : '登入後，單人成績才會上排行榜';
+    // \u200b 是看不見的「可換行點」，配合 CSS 的 keep-all，換行只會發生在詞與詞之間
+    $('#authSub').textContent = Auth.user ? '已登入，單人成績\u200b會上排行榜' : '登入後，單人成績\u200b才會上排行榜';
     $('#authBtn').textContent = Auth.user ? '登出' : '登入';
     $('#authBtn').classList.toggle('primary', !Auth.user);
     // 第一次登入、還沒取名字的人，先幫忙帶入 Google 名字（可以自己改）

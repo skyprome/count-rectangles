@@ -151,3 +151,40 @@ test('大家都主動離開後重新進房：回到大廳、題數歸零；還�
   assert.deepStrictEqual(st.players.map(p => [p.id, p.score]), [['rb', 0]]);
   assert.strictEqual(st.hostId, 'rb');
 });
+
+test('房間數只算有人在線的房間：建立後 +1，全部離開或斷線後歸零，同代碼仍可重新加入', async () => {
+  await new Promise(r => (server.listening ? r() : server.once('listening', r)));
+  const url = `http://localhost:${server.address().port}`;
+  const count = async () => (await (await fetch(`${url}/api/stats`)).json()).rooms;
+  clients.forEach(s => s.disconnect()); // 前面測試留下的玩家全部離線
+  await wait(200);
+  assert.strictEqual(await count(), 0, '全部斷線（關掉分頁）後不列入');
+
+  const a = client(url);
+  a.emit('join', { create: true, name: 'A', playerId: 'sa' });
+  await wait(200);
+  const code = a.last().code;
+  const b = client(url);
+  b.emit('join', { code, name: 'B', playerId: 'sb' });
+  await wait(150);
+  assert.strictEqual(await count(), 1, '兩個人在同一間房，只算一間');
+
+  a.emit('leave'); await wait(100);
+  assert.strictEqual(await count(), 1, '還有人在線');
+  b.emit('leave'); await wait(100);
+  assert.strictEqual(await count(), 0, '大家都離開');
+
+  b.emit('join', { code, name: 'B', playerId: 'sb' }); await wait(150);
+  assert.deepStrictEqual([b.last().code, b.last().phase], [code, 'lobby']);
+  assert.strictEqual(await count(), 1, '有人回來就重新列入');
+});
+
+test('favicon：.svg 和 .ico 都拿得到，Content-Type 正確', async () => {
+  await new Promise(r => (server.listening ? r() : server.once('listening', r)));
+  const url = `http://localhost:${server.address().port}`;
+  for (const [file, type] of [['favicon.svg', /^image\/svg\+xml/], ['favicon.ico', /^image\/(x-icon|vnd\.microsoft\.icon)/]]) {
+    const res = await fetch(`${url}/${file}`);
+    assert.strictEqual(res.status, 200, file);
+    assert.match(res.headers.get('content-type'), type);
+  }
+});

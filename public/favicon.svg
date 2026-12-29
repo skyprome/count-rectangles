@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 瓷白 3×3 盤面，右上 2×2 是被選取的鈷藍長方形；座標都是 2 的倍數，縮到 16px 時剛好對齊像素 -->
+  <rect width="32" height="32" rx="6" fill="#fff"/>
+  <g fill="#a3abbe">
+    <rect x="2" y="2" width="8" height="8" rx="2"/>
+    <rect x="2" y="12" width="8" height="8" rx="2"/>
+    <rect x="2" y="22" width="8" height="8" rx="2"/>
+    <rect x="12" y="22" width="8" height="8" rx="2"/>
+    <rect x="22" y="22" width="8" height="8" rx="2"/>
+  </g>
+  <rect x="12" y="2" width="18" height="18" rx="3" fill="#3346f0"/>
+  <path d="M21 4v14M14 11h14" stroke="#fff" stroke-width="2"/>
+</svg>

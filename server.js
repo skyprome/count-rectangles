@@ -28,13 +28,17 @@ const INSTANCE = Math.random().toString(36).slice(2, 8); // 觀察 Vercel 是否
 const BOOTED = Date.now();
 const BUZZ_SECONDS = 10;
 const MAX_PLAYERS = 15;
-const ROOM_TTL_SEC = 60 * 60;          // Redis：房間 1 小時沒有任何動作就自動刪除
-const ROOM_IDLE_MS = 10 * 60 * 1000;   // 記憶體：沒人在線 10 分鐘就刪除
+const ROOM_TTL_SEC = 60 * 60;          // Redis：還有人在線的房間，1 小時沒有任何動作就自動刪除
+const ROOM_IDLE_MS = 10 * 60 * 1000;   // 沒人在線的房間只保留 10 分鐘（記憶體、Redis 相同），夠重新整理或斷線後接回
 
 // ---------------------------------------------------------------------------
 // 房間存放處（Store）：create / get / update 三個動作，兩種實作
 // update(code, fn)：同一個房間同一時間只會有一個 fn 在跑（避免兩人同時搶答都成功）
+// count()：目前「有人在線」的房間數；空房會保留一陣子讓人接回，但不算在內
 // ---------------------------------------------------------------------------
+
+const online = p => p.socks.length > 0;
+const hasOnline = room => room.players.some(online);
 
 function memoryStore() {
   const rooms = new Map();
@@ -56,11 +60,11 @@ function memoryStore() {
       return run;
     },
     async count() {
-      return rooms.size;
+      return [...rooms.values()].filter(hasOnline).length;
     },
     sweep(now) {
       for (const [code, room] of rooms) {
-        if (!room.players.some(p => p.socks.length) && now - room.updatedAt > ROOM_IDLE_MS) rooms.delete(code);
+        if (!hasOnline(room) && now - room.updatedAt > ROOM_IDLE_MS) rooms.delete(code);
       }
     },
   };
@@ -92,20 +96,31 @@ function redisStore(db) {
         const raw = await db.get(key(code));
         const room = raw ? JSON.parse(raw) : null;
         const result = await fn(room);
-        if (room && result && result.changed) await db.set(key(code), JSON.stringify(room), 'EX', ROOM_TTL_SEC);
+        if (room && result && result.changed) {
+          // 沒人在線就縮短保留時間；有人回來時會再存一次，自動恢復成 1 小時
+          const ttl = hasOnline(room) ? ROOM_TTL_SEC : ROOM_IDLE_MS / 1000;
+          await db.set(key(code), JSON.stringify(room), 'EX', ttl);
+        }
         return result;
       } finally {
         db.eval(UNLOCK, 1, lockKey(code), token).catch(() => {});
       }
     },
     async count() {
-      let n = 0, cursor = '0';
+      const active = new Set(); // SCAN 可能重複回傳同一個 key，用 Set 去重
+      let cursor = '0';
       do {
         const [next, keys] = await db.scan(cursor, 'MATCH', 'room:*', 'COUNT', 200);
         cursor = next;
-        n += keys.length;
+        if (!keys.length) continue;
+        const raws = await db.mget(keys); // 一批一次讀完，不逐間查詢
+        keys.forEach((k, i) => {
+          try {
+            if (raws[i] && hasOnline(JSON.parse(raws[i]))) active.add(k); // null：剛好過期
+          } catch (_) { /* 單筆資料壞掉就不計，不影響其他房間 */ }
+        });
       } while (cursor !== '0');
-      return n;
+      return active.size;
     },
     sweep() {}, // Redis 用 TTL 自動清除
   };
@@ -201,7 +216,6 @@ const COLORS = [
   '#8d6e63', '#5c6bc0', '#d4e157', '#ff7043', '#78909c', '#9ccc65', '#f48fb1',
 ];
 const player = (room, id) => room.players.find(p => p.id === id);
-const online = p => p.socks.length > 0;
 
 function blankRoom(code) {
   return {
@@ -442,6 +456,9 @@ io.on('connection', socket => {
       await socket.join(target);
       io.to(target).emit('state', publicState(res.room));
       schedule(res.room);
+      // 加入途中就斷線：disconnect 已經先發生（當時還沒有 ctx.code），這裡補做離線，
+      // 否則這位玩家會一直被當成在線，房間數也永遠不會歸零
+      if (!socket.connected) await leave(false);
     } finally {
       ctx.busy = false;
     }
@@ -543,7 +560,7 @@ io.on('connection', socket => {
         }
         // 最後一位在線玩家「主動按離開」→ 這場遊戲結束，房間回到全新的大廳。
         // 只看主動離開：重新整理、網路斷線（disconnect）時要能接回原本的遊戲，所以不重置。
-        if (explicit && !room.players.some(online)) {
+        if (explicit && !hasOnline(room)) {
           resetRoom(room);
           return { changed: true };
         }
