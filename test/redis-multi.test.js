@@ -37,11 +37,18 @@ test('兩台伺服器共用 Redis：跨機器加入、廣播、搶答只有一�
   await wait(1200);
   const A = 'http://localhost:4201';
   const B = 'http://localhost:4202';
+  const Redis = require('ioredis');
+  const db = new Redis(URL);
+  let roomKey = null;
+  // 只比較增減，不假設這個 Redis 裡沒有別人的房間
+  const count = async url => (await (await fetch(`${url}/api/stats`)).json()).rooms;
   try {
+    const before = await count(A);
     const a = client(A);
     a.emit('join', { create: true, name: 'Alice', playerId: 'ra' });
     await wait(300);
     const code = a.last().code;
+    roomKey = `room:${code}`;
     const aInst = a.last().instance;
 
     // Bob、Cara 連到「另一台」機器，用代碼加入
@@ -54,6 +61,9 @@ test('兩台伺服器共用 Redis：跨機器加入、廣播、搶答只有一�
     assert.notStrictEqual(b.last().instance, aInst, '確實在不同機器');
     assert.strictEqual(a.last().players.length, 3, 'Alice 那台也看到另外兩人（跨機器廣播）');
     for (const s of [a, b, c]) assert.deepStrictEqual(s.order.slice(0, 2), ['joined', 'state'], 'joined 要比 state 先送');
+
+    assert.strictEqual(await count(B), before + 1, '另一台機器的房間數也包含這間');
+    assert.ok(await db.ttl(roomKey) > 600, '有人在線：保留 1 小時');
 
     a.emit('settings', { roundSeconds: 30 });
     a.emit('start');
@@ -86,9 +96,23 @@ test('兩台伺服器共用 Redis：跨機器加入、廣播、搶答只有一�
     assert.deepStrictEqual(b2.errors, []);
     assert.strictEqual(b2.last().players.find(p => p.id === 'rb').connected, true);
 
+    // 全部斷線：不列入房間數、只再保留 10 分鐘，但仍可接回原本的遊戲
     [a, b2, c].forEach(s => s.disconnect());
+    await wait(400);
+    assert.strictEqual(await count(B), before);
+    const ttl = await db.ttl(roomKey);
+    assert.ok(ttl > 0 && ttl <= 600, `沒人在線的保留時間：${ttl} 秒`);
+    const back = client(B);
+    back.emit('join', { code, playerId: 'ra' });
+    await wait(400);
+    assert.deepStrictEqual([back.errors, back.last().roundNo], [[], 1]);
+    assert.strictEqual(await count(A), before + 1);
+    assert.ok(await db.ttl(roomKey) > 600, '有人回來：恢復成 1 小時');
   } finally {
     clients.forEach(s => s.disconnect()); // 測試失敗時也要關掉連線，否則程式不會結束
+    await wait(200);
+    if (roomKey) await db.del(roomKey); // 只刪這個測試自己建立的房間
+    db.disconnect();
     s1.kill();
     s2.kill();
   }
@@ -101,13 +125,14 @@ test('單人排行賽跨機器：在 A 開局、在 B 作答；同時送到兩�
   const servers = [startServer(4203), startServer(4204)];
   const [A, B] = ['http://localhost:4203', 'http://localhost:4204'];
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let sessionId = null;
   try {
     for (const url of [A, B]) {
       let up = false;
       for (let i = 0; i < 50 && !up; i++) { up = await fetch(`${url}/healthz`).then(r => r.ok, () => false); if (!up) await wait(100); }
       assert.ok(up, `${url} 沒有啟動`);
     }
-    const { sessionId } = await (await post(`${A}/api/solo/start`, { name: '測試', n: 3 })).json();
+    ({ sessionId } = await (await post(`${A}/api/solo/start`, { name: '測試', n: 3 })).json());
     const { seed } = JSON.parse(await db.get(`solo:${sessionId}`));
     const [first, second] = generateSet(seed, 3, 'mixed').map(p => p.answer);
 
@@ -118,6 +143,7 @@ test('單人排行賽跨機器：在 A 開局、在 B 作答；同時送到兩�
     assert.deepStrictEqual(both.map(r => r.status).sort(), [200, 409]);
   } finally {
     servers.forEach(p => p.kill());
+    if (sessionId) await db.del(`solo:${sessionId}`); // 只刪這個測試自己建立的資料
     db.disconnect();
   }
 });
